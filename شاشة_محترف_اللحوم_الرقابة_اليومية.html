@@ -98,6 +98,13 @@ table.t tr.void td.keep{text-decoration:none}
 .tag.guest{color:#344054;border-color:#d0d5dd;background:#f9fafb}
 .tag.void{color:var(--red);border-color:#fecdca;background:var(--redbg)}
 .tag.edit{color:var(--amb);border-color:#fedf89;background:var(--ambbg)}
+.paidv{display:block;background:#ecfdf3;border-inline-start:3px solid var(--pay);padding:3px 8px;border-radius:4px;font-size:12px;color:#0b4f2c;margin-top:3px;word-break:break-word}
+#paidBox{margin-top:12px;border:1px solid #cfe9d9;background:#f6fcf8;border-radius:9px;padding:10px 12px}
+#paidList{max-height:190px;overflow:auto;margin-top:8px;border:1px solid #e1e6ee;border-radius:7px;background:#fff}
+#paidList label{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef1f5;font-size:13px;cursor:pointer;margin:0}
+#paidList label:last-child{border-bottom:0}#paidList label:hover{background:#f3f8f5}
+#paidList input{width:auto;margin:0}#paidList .pm{margin-inline-start:auto;color:var(--mut,#667085);font-size:12px}
+#paidList .pd{color:var(--pay);font-size:11.5px}
 .note{display:block;background:var(--gold3);border-inline-start:3px solid var(--gold);padding:3px 8px;border-radius:4px;font-size:12px;color:#5b4a1c;white-space:pre-wrap;word-break:break-word}
 .neg{color:var(--red)}
 .empty{padding:26px;text-align:center;color:var(--mut)}
@@ -270,6 +277,11 @@ body:not(.perm-ADMIN) .need-admin{display:none!important}
     <div class="f" style="grid-column:span 2"><label>الحساب</label><div style="padding:9px 11px;border:1px solid #cfd5df;border-radius:7px;background:#f6f7fa;color:var(--navy);font-weight:700">مبيعات الضيف</div><input id="fCust" type="hidden"></div>
     <div class="f"><label>المبلغ (دينار) <span class="req">*</span></label><input id="fAmt" class="amount" inputmode="decimal" placeholder="0.000"></div>
    </div>
+   <div id="paidBox" style="display:none">
+    <div class="f"><label>رقم الفاتورة المسددة <span class="muted">(اختياري — اكتب الرقم، أو أكثر من رقم بينها فاصلة، أو حدّد من القائمة)</span></label><input id="fPaid" autocomplete="off" placeholder="مثال: 1520، 1534"></div>
+    <div class="row" style="margin-top:8px"><input id="paidQ" placeholder="بحث برقم الفاتورة…" style="max-width:220px"><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="paidAll" style="width:auto"> إظهار الفواتير المسددة سابقاً</label></div>
+    <div id="paidList"></div>
+   </div>
    <div class="f" style="margin-top:12px"><label id="noteLbl">ملاحظات الحركة</label><textarea id="fNote" placeholder="تظهر بجانب الحركة في كشف الحساب والتقرير"></textarea></div>
    <div class="hint" id="fHint"></div>
    <div class="row" style="margin-top:6px">
@@ -420,7 +432,7 @@ body:not(.perm-ADMIN) .need-admin{display:none!important}
   <div class="card-b tbl-wrap" id="auditTable"></div>
  </div>
 </section>
-<div class="muted noprint" style="text-align:center;margin:6px 0 30px">محترف اللحوم – نظام الرقابة اليومية للمبيعات والذمم · ضمن بوابة مركز الكيلاني للأغذية · الإصدار 1.3</div>
+<div class="muted noprint" style="text-align:center;margin:6px 0 30px">محترف اللحوم – نظام الرقابة اليومية للمبيعات والذمم · ضمن بوابة مركز الكيلاني للأغذية · الإصدار 1.4</div>
 </main>
 
 <datalist id="custList"></datalist>
@@ -628,7 +640,9 @@ var GS = (function () {
   }
   function fingerprint(D, from, to) {
     var rows = D.tx.filter(function (t) { return t.date <= to; }).slice().sort(sortTx).map(function (t) {
-      return [t.id, t.type, t.date, t.no, t.cust, fils(t.amount), t.note || "", t.voided ? 1 : 0, t.custStatus || "", t.dupAck ? 1 : 0, t.rev || 0];
+      var row = [t.id, t.type, t.date, t.no, t.cust, fils(t.amount), t.note || "", t.voided ? 1 : 0, t.custStatus || "", t.dupAck ? 1 : 0, t.rev || 0];
+      if (t.paidInv) row.push(t.paidInv);
+      return row;
     });
     var s = JSON.stringify([D.openDate, fils(D.openAmount), D.openNote || "", D.openRev || 0, rows]);
     return cyrb53(s, 1) + "-" + cyrb53(s, 7);
@@ -709,7 +723,8 @@ var GS = (function () {
   "use strict";
   var SUPABASE_URL = "https://fxjdmqqmcgccocfbgopm.supabase.co";
   var SUPABASE_KEY = "sb_publishable_NGtGX9SN8hXSoq-JRidGcQ_NfAyYCP5"; // مفتاح عام – الحماية عبر RLS ودوال الخادم
-  var APP_VERSION = "1.3";
+  var APP_VERSION = "1.4";
+  var HAS_PAID = false;   // عمود paid_inv موجود بقاعدة البيانات (batch 16)
   var ACCOUNT_NAME = "مبيعات الضيف";
   var sb = null, ME = null;
   var T = GS.TYPES, fmt = GS.fmt, fils = GS.fils, fd = GS.fd;
@@ -726,6 +741,8 @@ var GS = (function () {
   function toast(m) { var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 2600); }
   function tag(type) { return '<span class="tag ' + type + '">' + T[type].l + "</span>"; }
   function noteHtml(n) { return n ? '<span class="note">' + esc(n) + "</span>" : ""; }
+  function paidHtml(t) { return t && t.type === "pay" && t.paidInv ? '<span class="paidv">تسديد فاتورة: ' + esc(t.paidInv) + "</span>" : ""; }
+  function paidNos(v) { var seen = {}; return String(v || "").split(/[,،;\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { var k = GS.normNo(x); if (!x || seen[k]) return false; seen[k] = 1; return true; }); }
   function num(f, cls) { return '<span class="num ' + (f < 0 ? "neg " : "") + (cls || "") + '">' + fmt(f) + "</span>"; }
 
   /* ---------- طبقة البيانات المركزية (Supabase – مشروع KFC، جداول mp_gs_) ---------- */
@@ -751,7 +768,7 @@ var GS = (function () {
     return out;
   }
   function mapTx(r) {
-    return { id: r.id, type: r.type, date: r.doc_date, no: r.doc_no, cust: r.cust, custStatus: r.cust_status, amount: Number(r.amount), note: r.note || "",
+    return { id: r.id, type: r.type, date: r.doc_date, no: r.doc_no, cust: r.cust, custStatus: r.cust_status, amount: Number(r.amount), note: r.note || "", paidInv: r.type === "pay" ? r.paid_inv || "" : "",
       created: r.created_at, createdBy: r.created_by_name || "", modified: r.modified_at ? { at: r.modified_at, by: r.modified_by_name || "", reason: r.modified_reason || "" } : null,
       voided: r.voided_at ? { at: r.voided_at, by: r.voided_by_name || "", reason: r.void_reason || "" } : null, dupAck: !!r.dup_ack, migrated: !!r.migrated, rev: r.rev || 0 };
   }
@@ -766,8 +783,10 @@ var GS = (function () {
       q(sb.from("mp_gs_settings").select("*").eq("id", 1).maybeSingle()),
       fetchAll("mp_gs_customers", "name"), fetchAll("mp_gs_transactions", "created_at"), fetchAll("mp_gs_approvals", "period_key"),
       q(sb.from("mp_gs_audit_log").select("*").order("id", { ascending: false }).limit(500)),
-      sb.from("mp_gs_audit_log").select("id", { count: "exact", head: true })
+      sb.from("mp_gs_audit_log").select("id", { count: "exact", head: true }),
+      sb.from("mp_gs_transactions").select("paid_inv").limit(1)
     ]);
+    HAS_PAID = !(res[6] && res[6].error);
     var s = res[0] || {}, nd = blank();
     nd.company = s.company || "محترف اللحوم"; nd.openDate = s.open_date || ""; nd.openAmount = s.open_amount == null ? 0 : Number(s.open_amount);
     nd.openNote = s.open_note || ""; nd.openRev = s.open_rev || 0; nd.openDetail = s.open_detail || []; nd.settingsMeta = { by: s.updated_by_name || "", at: s.updated_at };
@@ -777,6 +796,7 @@ var GS = (function () {
     nd.audit = res[4].slice().reverse().map(mapAudit);
     nd.auditTotal = res[5] && res[5].count != null ? res[5].count : nd.audit.length;
     D = nd;
+    paidRender();
     var x = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
     setSync("متصل · " + p2(x.getHours()) + ":" + p2(x.getMinutes()), "ok");
   }
@@ -860,10 +880,45 @@ var GS = (function () {
   function setType(v) {
     [].forEach.call(document.querySelectorAll("#types input"), function (i) { i.checked = i.value === v; i.parentNode.classList.toggle("on", i.checked); });
     $("noLbl").textContent = T[v].no;
+    paidRender();
     $("noteLbl").innerHTML = v === "blk" ? 'اسم عميل الذمم ومبرر فوترته على حساب الضيف <span style="color:var(--amb)">(مطلوب للرقابة)</span>' : v === "ret" ? "سبب المرتجع / ملاحظات" : "ملاحظات الحركة";
     hint();
   }
   $("types").addEventListener("change", function () { setType(curType()); });
+  /* ---------- رقم الفاتورة المسددة (سند القبض) ---------- */
+  function paidMap() {   // رقم فاتورة -> السندات التي ذكرتها
+    var m = {};
+    D.tx.forEach(function (t) { if (t.voided || t.type !== "pay" || !t.paidInv || t.id === editing) return; paidNos(t.paidInv).forEach(function (n) { var k = GS.normNo(n); (m[k] = m[k] || []).push(t.no); }); });
+    return m;
+  }
+  function paidRender() {
+    var box = $("paidBox"), on = HAS_PAID && curType() === "pay";
+    box.style.display = on ? "" : "none"; if (!on || !D) return;
+    var sel = {}; paidNos($("fPaid").value).forEach(function (n) { sel[GS.normNo(n)] = 1; });
+    var pm = paidMap(), qv = GS.normNo($("paidQ").value.trim()), all = $("paidAll").checked;
+    var inv = D.tx.filter(function (t) { return !t.voided && (t.type === "inv" || t.type === "blk"); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    var seen = {}, rows = inv.filter(function (t) {
+      var k = GS.normNo(t.no); if (seen[k]) return false; seen[k] = 1;
+      if (sel[k]) return true;
+      if (qv && k.indexOf(qv) < 0) return false;
+      return all || !pm[k];
+    }).slice(0, 200);
+    $("paidList").innerHTML = rows.length ? rows.map(function (t) {
+      var k = GS.normNo(t.no);
+      return '<label><input type="checkbox" data-pno="' + esc(t.no) + '"' + (sel[k] ? " checked" : "") + '><b>' + esc(t.no) + '</b> <span class="num muted">' + fd(t.date) + "</span>" +
+        (t.type === "blk" ? ' <span class="tag blk">موقوف</span>' : "") + (pm[k] ? ' <span class="pd">مسددة بسند ' + esc(pm[k].join("، ")) + "</span>" : "") +
+        '<span class="pm num">' + fmt(fils(t.amount)) + "</span></label>";
+    }).join("") : '<div class="muted" style="padding:10px">' + (inv.length ? "لا توجد فواتير مطابقة" + (all ? "" : " غير مسددة") + "." : "لا توجد فواتير مسجّلة بعد.") + "</div>";
+  }
+  $("paidList").addEventListener("change", function (e) {
+    var cb = e.target.closest("input[data-pno]"); if (!cb) return;
+    var no = cb.dataset.pno, k = GS.normNo(no), list = paidNos($("fPaid").value).filter(function (n) { return GS.normNo(n) !== k; });
+    if (cb.checked) list.push(no);
+    $("fPaid").value = list.join("، ");
+  });
+  $("fPaid").addEventListener("input", function () { clearTimeout(this._t); this._t = setTimeout(paidRender, 250); });
+  $("paidQ").addEventListener("input", paidRender);
+  $("paidAll").addEventListener("change", paidRender);
   function dupList(ty, no) { var k = GS.normNo(no); return D.tx.filter(function (t) { return !t.voided && t.id !== editing && T[t.type].grp === T[ty].grp && GS.normNo(t.no) === k; }); }
   function hint() {
     var ty = curType(), c = custByName($("fCust").value), no = $("fNo").value.trim(), h = "", cls = "w";
@@ -899,7 +954,8 @@ var GS = (function () {
     if (!can("INPUT")) { alert("صلاحيتك لا تسمح بإدخال الحركات."); return; }
     if (busy) { toast("عملية أخرى قيد التنفيذ…"); return; }
     var ty = curType(), date = $("fDate").value, no = $("fNo").value.trim(), cust = (editing && (D.tx.filter(function (x) { return x.id === editing; })[0] || {}).cust) || ACCOUNT_NAME,
-      amt = GS.parseAmount($("fAmt").value), note = $("fNote").value.trim();
+      amt = GS.parseAmount($("fAmt").value), note = $("fNote").value.trim(),
+      paid = HAS_PAID && ty === "pay" ? paidNos($("fPaid").value).join("، ") : "";
     var err = [];
     if (!date || !GS.isDate(date)) err.push("تاريخ المستند"); if (!no) err.push(T[ty].no); if (!cust) err.push("اسم العميل");
     if (amt === null || !(amt > 0)) err.push("المبلغ (رقم موجب، بحد أقصى 3 منازل عشرية، والفاصلة للآلاف فقط)");
@@ -908,7 +964,7 @@ var GS = (function () {
     if (editing) {
       orig = D.tx.filter(function (x) { return x.id === editing; })[0];
       if (!orig || orig.voided) { alert("الحركة لم تعد قابلة للتعديل (أُلغيت من مستخدم آخر)."); resetForm(); renderCurrent(); return; }
-      if (orig.type === ty && orig.date === date && orig.no === no && orig.cust === cust && fils(orig.amount) === fils(amt) && (orig.note || "") === note) { toast("لا يوجد أي تغيير لحفظه"); return; }
+      if (orig.type === ty && orig.date === date && orig.no === no && orig.cust === cust && fils(orig.amount) === fils(amt) && (orig.note || "") === note && (orig.paidInv || "") === paid) { toast("لا يوجد أي تغيير لحفظه"); return; }
     }
     var steps = [];
     if (!D.openDate) steps.push({ t: "لم يُحدَّد تاريخ الرصيد الافتتاحي. الحركة ستُحفظ لكن لن تُحتسب حتى يُحدَّد." });
@@ -916,11 +972,16 @@ var GS = (function () {
     if (date > today()) steps.push({ t: "تاريخ المستند في المستقبل (" + fd(date) + ")." });
     var dup = dupList(ty, no);
     if (dup.length) steps.push({ dup: true, t: "<b>رقم مستند مكرر.</b> " + T[ty].no + " " + esc(no) + " مسجّل سابقاً:<br>" + dup.map(function (t) { return "• " + fd(t.date) + " – " + esc(t.cust) + " – " + fmt(fils(t.amount)) + " (" + T[t.type].l + ")"; }).join("<br>") + "<br>سيُسجَّل تأكيدك مع الحركة ويظهر في استثناءات التقرير." });
+    if (paid) {
+      var known = {}; D.tx.forEach(function (t) { if (!t.voided && (t.type === "inv" || t.type === "blk")) known[GS.normNo(t.no)] = 1; });
+      var unk = paidNos(paid).filter(function (n) { return !known[GS.normNo(n)]; });
+      if (unk.length) steps.push({ t: "رقم الفاتورة المسددة (" + esc(unk.join("، ")) + ") غير مسجّل كفاتورة على الحساب. سيُحفظ كما كُتب." });
+    }
     var c = custByName(cust), makeBlocked = false;
     /* وضع الحساب الواحد: لا تصنيف عملاء عند الإدخال */
     if (ty === "blk" && !note) steps.push({ t: "لم تُدوَّن ملاحظة مبرر الفوترة على حساب الضيف. ستظهر الفاتورة في الاستثناءات كـ«بدون مبرر مدوّن»." });
     var aff = affectedApprovals([date, orig && orig.date]);
-    if (!steps.length && !editing && !aff.length) { commit(ty, date, no, cust, amt, note, false, false, ""); return; }
+    if (!steps.length && !editing && !aff.length) { commit(ty, date, no, cust, amt, note, false, false, "", paid); return; }
     var body = approvalsWarn(aff) + steps.map(function (s) { return '<div class="exc ' + (s.dup ? "review" : "info") + '" style="margin-bottom:8px">' + s.t + (s.blk ? '<label style="display:flex;gap:6px;margin-top:6px;font-size:13px"><input type="checkbox" id="mkBlk" checked style="width:auto"> نعم، صنّفه «ذمم – موقوف»</label>' : "") + "</div>"; }).join("");
     if (editing) body += '<div class="f" style="margin-top:6px"><label>سبب التعديل <span style="color:var(--red)">*</span> (يحفظه الخادم في سجل التدقيق مع القيم السابقة والجديدة)</label><textarea id="eReason"></textarea></div>';
     var isDup = steps.some(function (s) { return s.dup; });
@@ -928,11 +989,11 @@ var GS = (function () {
       var reason = "";
       if (editing) { reason = $("eReason").value.trim(); if (!reason) { $("eReason").focus(); return false; } }
       var cb = $("mkBlk"); makeBlocked = !!(cb && cb.checked);
-      commit(ty, date, no, cust, amt, note, dup.length > 0, makeBlocked, reason);
+      commit(ty, date, no, cust, amt, note, dup.length > 0, makeBlocked, reason, paid);
     }, isDup || aff.length ? "gold" : "");
   }
 
-  async function commit(ty, date, no, cust, amt, note, dupAck, makeBlocked, reason) {
+  async function commit(ty, date, no, cust, amt, note, dupAck, makeBlocked, reason, paid) {
     var c = custByName(cust), editT = editing ? D.tx.filter(function (x) { return x.id === editing; })[0] : null;
     var ok = await run(editT ? "حفظ التعديل" : "حفظ الحركة", async function () {
       var cs = ty === "blk" ? "blocked" : "guest";   // وضع الحساب الواحد: لا سجل عملاء
@@ -940,9 +1001,12 @@ var GS = (function () {
         var patch = { type: ty, date: date, no: no, cust: cust, amount: amt, note: note };
         if (editT.type !== ty || editT.cust !== cust) patch.custStatus = cs;
         if (dupAck) patch.dupAck = true;
+        if (HAS_PAID) patch.paidInv = paid || "";
         await q(sb.rpc("mp_gs_tx_update", { p_id: editT.id, p_rev: editT.rev, p_patch: patch, p_reason: reason }));
       } else {
-        await q(sb.from("mp_gs_transactions").insert({ id: uid("t"), type: ty, doc_date: date, doc_no: no, cust: cust, cust_status: cs, amount: amt, note: note, dup_ack: !!dupAck }));
+        var row = { id: uid("t"), type: ty, doc_date: date, doc_no: no, cust: cust, cust_status: cs, amount: amt, note: note, dup_ack: !!dupAck };
+        if (HAS_PAID && paid) row.paid_inv = paid;
+        await q(sb.from("mp_gs_transactions").insert(row));
       }
     });
     if (!ok) return;
@@ -951,15 +1015,15 @@ var GS = (function () {
     resetForm(); renderDay();
     $("fNo").focus();
   }
-  function describe(t) { return T[t.type].l + " " + t.no + " | " + fd(t.date) + " | " + t.cust + " | " + fmt(fils(t.amount)) + (t.note ? " | ملاحظة: " + t.note : ""); }
+  function describe(t) { return T[t.type].l + " " + t.no + " | " + fd(t.date) + " | " + t.cust + " | " + fmt(fils(t.amount)) + (t.paidInv ? " | تسديد فاتورة: " + t.paidInv : "") + (t.note ? " | ملاحظة: " + t.note : ""); }
   function resetForm() {
-    editing = null; $("fNo").value = ""; $("fCust").value = ""; $("fAmt").value = ""; $("fNote").value = "";
+    editing = null; $("fNo").value = ""; $("fCust").value = ""; $("fAmt").value = ""; $("fNote").value = ""; $("fPaid").value = ""; $("paidQ").value = ""; paidRender();
     $("formTitle").textContent = "تسجيل حركة جديدة"; $("btnSave").textContent = "حفظ الحركة"; $("btnCancel").style.display = "none"; hint();
   }
   function startEdit(id) {
     var t = D.tx.filter(function (x) { return x.id === id; })[0]; if (!t || t.voided || !can("INPUT")) return;
     show("entry"); editing = id; setType(t.type);
-    $("fDate").value = t.date; $("fNo").value = t.no; $("fCust").value = t.cust; $("fAmt").value = fmt(fils(t.amount)).replace(/,/g, ""); $("fNote").value = t.note || "";
+    $("fDate").value = t.date; $("fNo").value = t.no; $("fCust").value = t.cust; $("fAmt").value = fmt(fils(t.amount)).replace(/,/g, ""); $("fNote").value = t.note || ""; $("fPaid").value = t.paidInv || ""; $("paidQ").value = ""; paidRender();
     $("formTitle").textContent = "تعديل حركة: " + T[t.type].l + " " + t.no; $("btnSave").textContent = "حفظ التعديل"; $("btnCancel").style.display = ""; hint();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -1013,7 +1077,7 @@ var GS = (function () {
     var h = '<table class="t"><thead><tr><th>#</th><th>النوع</th><th>رقم المستند</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th><th>الملاحظات</th><th>الإدخال</th><th class="noprint"></th></tr></thead><tbody>';
     list.forEach(function (t, i) {
       var a = fils(t.amount), dr = T[t.type].s > 0 ? a : 0, cr = T[t.type].s < 0 ? a : 0;
-      h += '<tr class="' + (t.voided ? "void" : "") + '"><td>' + (i + 1) + "</td><td class=\"keep\">" + tag(t.type) + (t.voided ? ' <span class="tag void">ملغاة</span>' : "") + (t.modified ? ' <span class="tag edit">معدّلة</span>' : "") + "</td><td>" + esc(t.no) + '</td><td class="n">' + (dr ? fmt(dr) : "") + '</td><td class="n">' + (cr ? fmt(cr) : "") + '</td><td class="n">' + (balMap[t.id] != null ? fmt(balMap[t.id]) : "—") + '</td><td class="keep">' + noteHtml(t.note) + (t.voided ? '<span class="note" style="border-color:var(--red)">ألغيت: ' + esc(t.voided.reason) + "</span>" : "") + '</td><td class="keep muted">' + dt(t.created) + "<br>" + esc(t.createdBy || "") + '</td><td class="noprint keep" style="white-space:nowrap">' +
+      h += '<tr class="' + (t.voided ? "void" : "") + '"><td>' + (i + 1) + "</td><td class=\"keep\">" + tag(t.type) + (t.voided ? ' <span class="tag void">ملغاة</span>' : "") + (t.modified ? ' <span class="tag edit">معدّلة</span>' : "") + "</td><td>" + esc(t.no) + '</td><td class="n">' + (dr ? fmt(dr) : "") + '</td><td class="n">' + (cr ? fmt(cr) : "") + '</td><td class="n">' + (balMap[t.id] != null ? fmt(balMap[t.id]) : "—") + '</td><td class="keep">' + paidHtml(t) + noteHtml(t.note) + (t.voided ? '<span class="note" style="border-color:var(--red)">ألغيت: ' + esc(t.voided.reason) + "</span>" : "") + '</td><td class="keep muted">' + dt(t.created) + "<br>" + esc(t.createdBy || "") + '</td><td class="noprint keep" style="white-space:nowrap">' +
         (t.voided ? '<button class="btn ghost sm need-input" data-act="restore" data-id="' + t.id + '">استعادة</button>' : '<button class="btn ghost sm need-input" data-act="edit" data-id="' + t.id + '">تعديل</button> <button class="btn danger sm need-input" data-act="void" data-id="' + t.id + '">إلغاء</button>') + "</td></tr>";
     });
     $("dTable").innerHTML = h + "</tbody></table>";
@@ -1030,14 +1094,14 @@ var GS = (function () {
     var list = D.tx.filter(function (t) {
       if (f && t.date < f) return false; if (to && t.date > to) return false; if (ty && t.type !== ty) return false;
       if (st === "act" && t.voided) return false; if (st === "void" && !t.voided) return false; if (st === "edit" && !t.modified) return false;
-      if (q && (t.cust + " " + t.no + " " + (t.note || "")).indexOf(q) < 0) return false; return true;
+      if (q && (t.cust + " " + t.no + " " + (t.note || "") + " " + (t.paidInv || "")).indexOf(q) < 0) return false; return true;
     }).sort(GS.sortTx).reverse();
     if (!list.length) { $("jTable").innerHTML = '<div class="empty">لا توجد حركات مطابقة</div>'; return; }
     var tot = 0, notCounted = 0;
     list.forEach(function (t) { if (t.voided) return; if (GS.counted(D, t)) tot += T[t.type].s * fils(t.amount); else notCounted++; });
     var h = '<div class="muted" style="margin-bottom:6px">' + list.length + ' حركة (الأحدث أولاً)' + (list.length > 1000 ? " – يُعرض أول 1000 فقط، والمجموع يشمل الكل" : "") + '</div><table class="t"><thead><tr><th>تاريخ المستند</th><th>النوع</th><th>رقم المستند</th><th class="n">المبلغ</th><th>الملاحظات</th><th>أُدخلت</th><th>آخر تعديل</th><th class="noprint"></th></tr></thead><tbody>';
     list.slice(0, 1000).forEach(function (t) {
-      h += '<tr class="' + (t.voided ? "void" : "") + '"><td class="num">' + fd(t.date) + '</td><td class="keep">' + tag(t.type) + (t.voided ? ' <span class="tag void">ملغاة</span>' : "") + "</td><td>" + esc(t.no) + '</td><td class="n">' + fmt(fils(t.amount)) + '</td><td class="keep">' + noteHtml(t.note) + (t.voided ? '<span class="note" style="border-color:var(--red)">ألغيت ' + dt(t.voided.at) + " – " + esc(t.voided.by) + ": " + esc(t.voided.reason) + "</span>" : "") + '</td><td class="keep muted">' + dt(t.created) + "<br>" + esc(t.createdBy || "") + '</td><td class="keep muted">' + (t.modified ? dt(t.modified.at) + "<br>" + esc(t.modified.by) + (t.modified.reason ? '<br><span title="سبب التعديل">' + esc(t.modified.reason) + "</span>" : "") : "") + '</td><td class="noprint keep" style="white-space:nowrap">' +
+      h += '<tr class="' + (t.voided ? "void" : "") + '"><td class="num">' + fd(t.date) + '</td><td class="keep">' + tag(t.type) + (t.voided ? ' <span class="tag void">ملغاة</span>' : "") + "</td><td>" + esc(t.no) + '</td><td class="n">' + fmt(fils(t.amount)) + '</td><td class="keep">' + paidHtml(t) + noteHtml(t.note) + (t.voided ? '<span class="note" style="border-color:var(--red)">ألغيت ' + dt(t.voided.at) + " – " + esc(t.voided.by) + ": " + esc(t.voided.reason) + "</span>" : "") + '</td><td class="keep muted">' + dt(t.created) + "<br>" + esc(t.createdBy || "") + '</td><td class="keep muted">' + (t.modified ? dt(t.modified.at) + "<br>" + esc(t.modified.by) + (t.modified.reason ? '<br><span title="سبب التعديل">' + esc(t.modified.reason) + "</span>" : "") : "") + '</td><td class="noprint keep" style="white-space:nowrap">' +
         (t.voided ? '<button class="btn ghost sm need-input" data-act="restore" data-id="' + t.id + '">استعادة</button>' : '<button class="btn ghost sm need-input" data-act="edit" data-id="' + t.id + '">تعديل</button> <button class="btn danger sm need-input" data-act="void" data-id="' + t.id + '">إلغاء</button>') + "</td></tr>";
     });
     h += '</tbody><tfoot><tr><td colspan="3">صافي أثر الحركات السارية المعروضة على الرصيد' + (notCounted ? " (لا يشمل " + notCounted + " حركة قبل تاريخ الرصيد الافتتاحي)" : "") + '</td><td class="n">' + fmt(tot) + '</td><td colspan="4"></td></tr></tfoot></table>';
@@ -1106,7 +1170,7 @@ var GS = (function () {
     var dr = 0, cr = 0;
     rows.forEach(function (x) {
       dr += x.dr; cr += x.cr;
-      h += '<tr><td class="num">' + fd(x.t.date) + "</td><td>" + tag(x.t.type) + "</td><td>" + esc(x.t.no) + "</td>" + (opts.noCust ? "" : "<td>" + esc(x.t.cust) + "</td>") + '<td class="n">' + (x.dr ? fmt(x.dr) : "") + '</td><td class="n">' + (x.cr ? fmt(x.cr) : "") + '</td><td class="n' + (x.bal < 0 ? " neg" : "") + '">' + fmt(x.bal) + '</td><td class="nt">' + noteHtml(x.t.note) + "</td></tr>";
+      h += '<tr><td class="num">' + fd(x.t.date) + "</td><td>" + tag(x.t.type) + "</td><td>" + esc(x.t.no) + "</td>" + (opts.noCust ? "" : "<td>" + esc(x.t.cust) + "</td>") + '<td class="n">' + (x.dr ? fmt(x.dr) : "") + '</td><td class="n">' + (x.cr ? fmt(x.cr) : "") + '</td><td class="n' + (x.bal < 0 ? " neg" : "") + '">' + fmt(x.bal) + '</td><td class="nt">' + paidHtml(x.t) + noteHtml(x.t.note) + "</td></tr>";
     });
     if (!rows.length) h += '<tr><td colspan="' + (opts.noCust ? 7 : 8) + '" class="empty">لا توجد حركات في الفترة</td></tr>';
     var last = rows.length ? rows[rows.length - 1].bal : openVal;
@@ -1122,7 +1186,7 @@ var GS = (function () {
     var csv = [["التاريخ", "نوع الحركة", "رقم المستند", "العميل", "مدين", "دائن", "الرصيد المتحرك", "الملاحظات", "تاريخ الإدخال", "أدخلها"]];
     function pushCsv(rows, label, open) {
       csv.push([fd(from), label, "", "", "", "", (open / 1000).toFixed(3), "", "", ""]);
-      rows.forEach(function (x) { csv.push([fd(x.t.date), T[x.t.type].l, x.t.no, x.t.cust, x.dr ? (x.dr / 1000).toFixed(3) : "", x.cr ? (x.cr / 1000).toFixed(3) : "", (x.bal / 1000).toFixed(3), x.t.note || "", dt(x.t.created), x.t.createdBy || ""]); });
+      rows.forEach(function (x) { csv.push([fd(x.t.date), T[x.t.type].l, x.t.no, x.t.cust, x.dr ? (x.dr / 1000).toFixed(3) : "", x.cr ? (x.cr / 1000).toFixed(3) : "", (x.bal / 1000).toFixed(3), (x.t.paidInv ? "تسديد فاتورة: " + x.t.paidInv + (x.t.note ? " | " : "") : "") + (x.t.note || ""), dt(x.t.created), x.t.createdBy || ""]); });
     }
     var h;
     if (cust) {
@@ -1325,7 +1389,7 @@ var GS = (function () {
   function auditVal(v) {
     if (v == null) return "";
     if (typeof v !== "object") return esc(GS.STATUS[v] || v);
-    if (v.doc_no != null) return esc(T[v.type] ? T[v.type].l : v.type) + " | " + esc(v.doc_no) + " | " + fd(v.doc_date) + " | " + esc(v.cust) + ' | <span class="num">' + fmt(fils(v.amount)) + "</span>" + (v.note ? " | " + esc(v.note) : "") + (v.voided_at ? " | ملغاة" : "");
+    if (v.doc_no != null) return esc(T[v.type] ? T[v.type].l : v.type) + " | " + esc(v.doc_no) + " | " + fd(v.doc_date) + " | " + esc(v.cust) + ' | <span class="num">' + fmt(fils(v.amount)) + "</span>" + (v.paid_inv ? " | تسديد فاتورة: " + esc(v.paid_inv) : "") + (v.note ? " | " + esc(v.note) : "") + (v.voided_at ? " | ملغاة" : "");
     if (v.type && v.no != null) return esc(T[v.type] ? T[v.type].l : v.type) + " | " + esc(v.no) + " | " + fd(v.date) + " | " + esc(v.cust) + ' | <span class="num">' + fmt(fils(v.amount)) + "</span>" + (v.note ? " | " + esc(v.note) : "");
     if (v.openDate !== undefined) return "رصيد افتتاحي " + fd(v.openDate) + ' <span class="num">' + fmt(fils(v.openAmount)) + "</span>" + (v.openNote ? " | " + esc(v.openNote) : "");
     if (v.period_key) return esc(v.period_key) + (v.prepared_by_name ? " | إعداد: " + esc(v.prepared_by_name) : "") + (v.reviewed_by_name ? " | مراجعة: " + esc(v.reviewed_by_name) : "") + (v.approved_by_name ? " | اعتماد: " + esc(v.approved_by_name) : "");
