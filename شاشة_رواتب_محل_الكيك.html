@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كشف الرواتب</title>
+<style>
+  :root{
+    --bg:#f3f5f8; --card:#fff; --ink:#1d2433; --muted:#6b7280; --line:#e2e6ec;
+    --head:#d9d9d9; --accent:#8a5a2b; --accent-2:#b67a3a; --ok:#15803d; --warn:#b45309; --bad:#b91c1c;
+    --soft:#fbf6f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Arial",sans-serif;font-size:14px}
+  header.top{background:linear-gradient(135deg,#5b3a1c,#8a5a2b);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  header.top h1{margin:0;font-size:20px;font-weight:700}
+  header.top .sub{font-size:12px;opacity:.85}
+  nav.tabs{display:flex;gap:4px;padding:10px 20px 0;background:var(--bg);flex-wrap:wrap}
+  nav.tabs button{border:1px solid var(--line);border-bottom:none;background:#e9ecf1;color:var(--ink);padding:9px 18px;border-radius:8px 8px 0 0;cursor:pointer;font-size:14px}
+  nav.tabs button.active{background:var(--card);font-weight:700;color:var(--accent)}
+  main{padding:0 20px 40px}
+  section.tab{display:none;background:var(--card);border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:16px}
+  section.tab.active{display:block}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar .grow{flex:1}
+  button.btn{border:1px solid var(--line);background:#fff;padding:7px 14px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+  button.btn:hover{background:#f7f7f7}
+  button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.btn.primary:hover{background:var(--accent-2)}
+  button.btn.danger{color:var(--bad);border-color:#f3c3c3}
+  button.btn.ok{color:var(--ok);border-color:#bfe3c9}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select,textarea{border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink)}
+  input[type=number]{text-align:left;direction:ltr}
+  input:focus,select:focus,textarea:focus{outline:2px solid #e3cdb5;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid #b9bec7;padding:6px 8px;text-align:center;vertical-align:middle}
+  thead th{background:var(--head);font-weight:700;font-size:13px}
+  tbody tr:nth-child(even){background:#fafbfc}
+  tbody tr:hover{background:var(--soft)}
+  td.name{text-align:right;font-weight:600;white-space:nowrap}
+  td.num{direction:ltr;font-variant-numeric:tabular-nums}
+  td input.cell{width:100%;min-width:72px;text-align:center;padding:5px 6px;border-color:#d7dbe2;background:#fffdf8}
+  td input.cell.note{min-width:140px;text-align:right}
+  td.calc{background:#f1f4f8;font-weight:600}
+  tfoot td{background:#e7ebf0;font-weight:700}
+  .neg{color:var(--bad)}
+  .badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600}
+  .badge.draft{background:#fef3c7;color:#92400e}
+  .badge.locked{background:#dcfce7;color:#166534}
+  .badge.off{background:#fee2e2;color:#991b1b}
+  .badge.on{background:#dbeafe;color:#1e40af}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+  .card{background:var(--soft);border:1px solid #efe3d4;border-radius:10px;padding:10px 12px}
+  .card .l{font-size:12px;color:var(--muted)}
+  .card .v{font-size:19px;font-weight:700;direction:ltr;text-align:right;margin-top:4px}
+  .card .v small{font-size:11px;color:var(--muted);font-weight:400}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field .hint{font-size:11px;color:var(--muted)}
+  .field.check{flex-direction:row;align-items:center;gap:8px;padding-top:20px}
+  .muted{color:var(--muted);font-size:12px}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .sheet-title{text-align:center;font-size:20px;font-weight:700;margin:4px 0 10px}
+  .sheet-meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .table-wrap{overflow-x:auto}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:12px;width:min(760px,100%);max-height:95vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 14px;color:var(--accent)}
+  .modal .actions{display:flex;justify-content:flex-start;gap:8px;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .ss-preview{background:#f1f4f8;border-radius:8px;padding:10px 12px;margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+  .ss-preview div{font-size:12px;color:var(--muted)}
+  .ss-preview b{display:block;font-size:16px;color:var(--ink);direction:ltr}
+  .toast{position:fixed;bottom:18px;right:50%;transform:translateX(50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;z-index:99;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.err{background:var(--bad)}
+  footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+  .warnbox{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:10px}
+  .row-actions button{padding:3px 8px;font-size:12px}
+  @media print{
+    @page{size:A4 landscape;margin:10mm}
+    body{background:#fff;font-size:12px}
+    header.top,nav.tabs,.toolbar,.no-print,footer,.cards{display:none!important}
+    main{padding:0}
+    section.tab{border:none;padding:0}
+    .print-only{display:block!important}
+    th,td{border:1px solid #000;padding:4px 6px}
+    td input.cell{border:none;background:transparent;padding:0;font-size:12px}
+    td.calc{background:#eee}
+    tfoot td{background:#ddd}
+    thead th{background:#d9d9d9;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  .print-only{display:none}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1 id="hdrTitle">كشف الرواتب</h1>
+    <div class="sub" id="hdrSub">نظام رواتب مبسّط مع احتساب الضمان الاجتماعي — العملة: دينار أردني</div>
+  </div>
+  <div class="muted" style="color:#fff;opacity:.85" id="hdrStats"></div>
+</header>
+
+<nav class="tabs">
+  <button class="active" data-tab="payroll">كشف الرواتب</button>
+  <button data-tab="employees">الموظفون</button>
+  <button data-tab="history">الكشوف السابقة</button>
+  <button data-tab="settings">الإعدادات</button>
+</nav>
+
+<main>
+
+<!-- ============ كشف الرواتب ============ -->
+<section class="tab active" id="tab-payroll">
+  <div class="toolbar">
+    <label>الشهر: <input type="month" id="payMonth"></label>
+    <span id="payStatus"></span>
+    <span class="grow"></span>
+    <button class="btn primary" id="btnBuild">إنشاء / تحديث كشف الشهر</button>
+    <button class="btn" id="btnRefreshMaster" title="يحدّث الراتب الأساسي والمبلغ الخاضع للضمان من بيانات الموظفين دون المساس بالسلف والخصومات">تحديث الرواتب من بيانات الموظفين</button>
+    <button class="btn ok" id="btnLock">اعتماد الكشف</button>
+    <button class="btn" id="btnUnlock">فك الاعتماد</button>
+    <button class="btn" id="btnPrint">طباعة</button>
+    <button class="btn" id="btnExcel">تصدير Excel</button>
+    <button class="btn danger" id="btnDeleteSheet">حذف الكشف</button>
+  </div>
+
+  <div class="cards" id="payCards"></div>
+
+  <div class="print-only">
+    <div class="sheet-title" id="prTitle"></div>
+    <div class="sheet-meta"><span id="prShop"></span><span id="prMonth"></span><span id="prSS"></span></div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="payTable">
+      <thead>
+        <tr>
+          <th style="width:36px">#</th>
+          <th style="min-width:160px">اسماء الموظفين</th>
+          <th>الراتب الاساسي</th>
+          <th title="المبلغ المصرَّح به للضمان من بطاقة الموظف">الخاضع للضمان</th>
+          <th title="حصة الموظف من الضمان الاجتماعي">الضمان</th>
+          <th>السلف</th>
+          <th>المسحوبات</th>
+          <th>الخصم</th>
+          <th>الاضافي</th>
+          <th>باقي الراتب</th>
+          <th style="min-width:160px">الملاحظات</th>
+        </tr>
+      </thead>
+      <tbody id="payBody"></tbody>
+      <tfoot id="payFoot"></tfoot>
+    </table>
+  </div>
+
+  <div class="print-only" style="margin-top:28px;display:flex;justify-content:space-between;font-size:12px">
+    <span>المحاسب: ______________________</span>
+    <span>المدير: ______________________</span>
+    <span>تاريخ الطباعة: <span id="prDate"></span></span>
+  </div>
+
+  <p class="muted no-print" style="margin-top:10px">
+    باقي الراتب = الراتب الأساسي − الضمان (حصة الموظف) − السلف − المسحوبات − الخصم + الإضافي.
+    الضمان يُحتسب من <b>المبلغ الخاضع للضمان</b> المعرَّف في بطاقة الموظف وليس من الراتب الأساسي بالضرورة.
+  </p>
+</section>
+
+<!-- ============ الموظفون ============ -->
+<section class="tab" id="tab-employees">
+  <div class="toolbar">
+    <input type="search" id="empSearch" placeholder="بحث بالاسم / المسمى الوظيفي..." style="min-width:240px">
+    <label><input type="checkbox" id="empShowInactive"> إظهار الموقوفين</label>
+    <span class="grow"></span>
+    <button class="btn primary" id="btnAddEmp">+ موظف جديد</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>الاسم</th><th>المسمى الوظيفي</th><th>تاريخ التعيين</th>
+          <th>الراتب الأساسي</th><th>مشترك بالضمان</th><th>المبلغ الخاضع للضمان</th>
+          <th>حصة الموظف</th><th>حصة المنشأة</th><th>الحالة</th><th class="no-print">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="empBody"></tbody>
+      <tfoot id="empFoot"></tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- ============ الكشوف السابقة ============ -->
+<section class="tab" id="tab-history">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>الشهر</th><th>الحالة</th><th>عدد الموظفين</th><th>إجمالي الرواتب</th><th>ضمان الموظفين</th><th>حصة المنشأة</th><th>صافي المدفوع</th><th>تاريخ آخر تعديل</th><th>فتح</th></tr></thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ الإعدادات ============ -->
+<section class="tab" id="tab-settings">
+  <div class="grid">
+    <div class="field"><label>اسم المنشأة (يظهر في الطباعة)</label><input id="setShop" placeholder="مثال: محل كيك ..."></div>
+    <div class="field"><label>نسبة الضمان الاجتماعي — حصة الموظف %</label><input type="number" step="0.01" min="0" max="100" id="setEmpRate"><span class="hint">هي النسبة التي تُخصم من راتب الموظف (في الأردن حالياً 7.5%).</span></div>
+    <div class="field"><label>نسبة الضمان الاجتماعي — حصة المنشأة %</label><input type="number" step="0.01" min="0" max="100" id="setCoRate"><span class="hint">تتحملها المنشأة ولا تُخصم من الموظف (في الأردن حالياً 14.25%). تُستخدم للتقارير فقط.</span></div>
+    <div class="field"><label>سقف الراتب الخاضع للضمان (اختياري)</label><input type="number" step="0.001" min="0" id="setCeiling" placeholder="اتركه فارغاً بلا سقف"><span class="hint">إن وُضع، لا يُحتسب الضمان على ما يزيد عن هذا المبلغ.</span></div>
+    <div class="field"><label>عدد المنازل العشرية في العرض</label><select id="setDecimals"><option value="3">3 (فلس)</option><option value="2">2</option><option value="0">0</option></select></div>
+  </div>
+  <div class="toolbar" style="margin-top:14px">
+    <button class="btn primary" id="btnSaveSettings">حفظ الإعدادات</button>
+    <span class="grow"></span>
+    <button class="btn" id="btnBackup">نسخة احتياطية (تنزيل JSON)</button>
+    <button class="btn" id="btnRestore">استعادة من نسخة</button>
+    <input type="file" id="fileRestore" accept="application/json" style="display:none">
+  </div>
+  <p class="muted">تغيير النسب يؤثر على الكشوف غير المعتمدة فقط. الكشوف المعتمدة تحتفظ بالنسبة التي اعتُمدت بها. البيانات تُحفظ محلياً في هذا المتصفح، فاحرص على أخذ نسخة احتياطية دورياً.</p>
+</section>
+
+</main>
+
+<!-- ============ نافذة الموظف ============ -->
+<div class="modal-bg" id="empModal">
+  <div class="modal">
+    <h3 id="empModalTitle">تعريف موظف</h3>
+    <div class="grid">
+      <div class="field"><label>اسم الموظف *</label><input id="fName"></div>
+      <div class="field"><label>المسمى الوظيفي</label><input id="fJob" placeholder="شيف / كاشير / عامل..."></div>
+      <div class="field"><label>تاريخ التعيين</label><input type="date" id="fHire"></div>
+      <div class="field"><label>رقم الضمان / الرقم الوطني</label><input id="fSSN"></div>
+      <div class="field"><label>الراتب الأساسي (JOD) *</label><input type="number" step="0.001" min="0" id="fBasic"></div>
+      <div class="field check"><input type="checkbox" id="fSSOn" checked><label for="fSSOn" style="font-size:13px;color:var(--ink)">مشترك بالضمان الاجتماعي</label></div>
+      <div class="field"><label>المبلغ الخاضع للضمان (JOD) *</label><input type="number" step="0.001" min="0" id="fSSBase"><span class="hint">قد يختلف عن الراتب الأساسي (الراتب المصرَّح به للضمان). <a href="#" id="lnkSameAsBasic">نفس الراتب الأساسي</a></span></div>
+      <div class="field"><label>الحالة</label><select id="fActive"><option value="1">نشط</option><option value="0">موقوف</option></select></div>
+      <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><textarea id="fNotes" rows="2"></textarea></div>
+    </div>
+    <div class="ss-preview">
+      <div>حصة الموظف (تُخصم من الراتب)<b id="pvEmp">0.000</b></div>
+      <div>حصة المنشأة<b id="pvCo">0.000</b></div>
+      <div>إجمالي المستحق للضمان<b id="pvTot">0.000</b></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnSaveEmp">حفظ</button>
+      <button class="btn" id="btnCancelEmp">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<footer>شاشة رواتب محل الكيك — الإصدار v1.0</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- التخزين ---------- */
+const KEY='kfc_cake_payroll_v1';
+const DEFAULTS={settings:{shop:'',empRate:7.5,coRate:14.25,ceiling:null,decimals:3},employees:[],sheets:{}};
+let DB=load();
+
+function load(){
+  try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);return Object.assign({},DEFAULTS,d,{settings:Object.assign({},DEFAULTS.settings,d.settings||{})});}}catch(e){console.error(e);}
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(DB));return true;}
+  catch(e){toast('تعذر الحفظ محلياً: '+e.message,true);return false;}
+}
+
+/* ---------- أدوات ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=v=>{const x=parseFloat(v);return isFinite(x)?x:0;};
+const r3=v=>Math.round(n(v)*1000)/1000;
+function fmt(v){const d=DB.settings.decimals;return n(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='toast show'+(err?' err':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='toast',2600);}
+function monthLabel(ym){if(!ym)return'';const [y,m]=ym.split('-');const names=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];return names[+m-1]+' '+y;}
+function nowStr(){return new Date().toLocaleString('en-GB');}
+
+/* احتساب الضمان حسب نسبة ومبلغ خاضع وسقف */
+function ssCalc(base,enrolled,rates){
+  rates=rates||DB.settings;
+  if(!enrolled)return{emp:0,co:0,base:0};
+  let b=n(base);
+  if(rates.ceiling!=null&&rates.ceiling!==''&&n(rates.ceiling)>0)b=Math.min(b,n(rates.ceiling));
+  return{emp:r3(b*n(rates.empRate)/100),co:r3(b*n(rates.coRate)/100),base:b};
+}
+
+/* ---------- التبويبات ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('section.tab').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');$('#tab-'+b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='history')renderHistory();
+  if(b.dataset.tab==='employees')renderEmployees();
+}));
+
+/* ---------- الإعدادات ---------- */
+function renderSettings(){
+  const s=DB.settings;
+  $('#setShop').value=s.shop||'';$('#setEmpRate').value=s.empRate;$('#setCoRate').value=s.coRate;
+  $('#setCeiling').value=s.ceiling==null?'':s.ceiling;$('#setDecimals').value=String(s.decimals);
+  $('#hdrTitle').textContent='كشف الرواتب'+(s.shop?' — '+s.shop:'');
+  $('#hdrStats').textContent='ضمان: موظف '+s.empRate+'% / منشأة '+s.coRate+'%';
+}
+$('#btnSaveSettings').addEventListener('click',()=>{
+  const er=n($('#setEmpRate').value),cr=n($('#setCoRate').value);
+  if(er<0||er>100||cr<0||cr>100){toast('النسبة يجب أن تكون بين 0 و 100',true);return;}
+  const c=$('#setCeiling').value.trim();
+  DB.settings={shop:$('#setShop').value.trim(),empRate:er,coRate:cr,ceiling:c===''?null:n(c),decimals:+$('#setDecimals').value};
+  if(save()){toast('تم حفظ الإعدادات');renderAll();}
+});
+
+/* ---------- الموظفون ---------- */
+let editingId=null;
+function openEmp(id){
+  editingId=id||null;
+  const e=id?DB.employees.find(x=>x.id===id):null;
+  $('#empModalTitle').textContent=e?'تعديل موظف: '+e.name:'تعريف موظف جديد';
+  $('#fName').value=e?e.name:'';$('#fJob').value=e?e.job||'':'';$('#fHire').value=e?e.hire||'':'';
+  $('#fSSN').value=e?e.ssn||'':'';$('#fBasic').value=e?e.basic:'';$('#fSSOn').checked=e?!!e.ssOn:true;
+  $('#fSSBase').value=e?e.ssBase:'';$('#fActive').value=e?(e.active?'1':'0'):'1';$('#fNotes').value=e?e.notes||'':'';
+  previewSS();$('#empModal').classList.add('open');setTimeout(()=>$('#fName').focus(),50);
+}
+function closeEmp(){$('#empModal').classList.remove('open');editingId=null;}
+function previewSS(){
+  const c=ssCalc($('#fSSBase').value,$('#fSSOn').checked);
+  $('#pvEmp').textContent=fmt(c.emp);$('#pvCo').textContent=fmt(c.co);$('#pvTot').textContent=fmt(c.emp+c.co);
+  $('#fSSBase').disabled=!$('#fSSOn').checked;
+}
+['fSSBase','fSSOn','fBasic'].forEach(id=>$('#'+id).addEventListener('input',previewSS));
+$('#fBasic').addEventListener('input',()=>{ if(!editingId && ($('#fSSBase').value===''||$('#fSSBase').dataset.auto==='1')){$('#fSSBase').value=$('#fBasic').value;$('#fSSBase').dataset.auto='1';previewSS();}});
+$('#fSSBase').addEventListener('input',()=>{$('#fSSBase').dataset.auto='0';});
+$('#lnkSameAsBasic').addEventListener('click',e=>{e.preventDefault();$('#fSSBase').value=$('#fBasic').value;previewSS();});
+$('#btnAddEmp').addEventListener('click',()=>{openEmp(null);$('#fSSBase').dataset.auto='1';});
+$('#btnCancelEmp').addEventListener('click',closeEmp);
+$('#empModal').addEventListener('click',e=>{if(e.target.id==='empModal')closeEmp();});
+$('#btnSaveEmp').addEventListener('click',()=>{
+  const name=$('#fName').value.trim();
+  if(!name){toast('اسم الموظف مطلوب',true);return;}
+  const basic=n($('#fBasic').value);if(basic<=0){toast('الراتب الأساسي يجب أن يكون أكبر من صفر',true);return;}
+  const ssOn=$('#fSSOn').checked;const ssBase=ssOn?n($('#fSSBase').value):0;
+  if(ssOn&&ssBase<=0){toast('أدخل المبلغ الخاضع للضمان أو ألغِ الاشتراك',true);return;}
+  const dup=DB.employees.find(x=>x.name===name&&x.id!==editingId);
+  if(dup&&!confirm('يوجد موظف بنفس الاسم. هل تريد المتابعة؟'))return;
+  const rec={id:editingId||uid(),name,job:$('#fJob').value.trim(),hire:$('#fHire').value,ssn:$('#fSSN').value.trim(),
+    basic:r3(basic),ssOn,ssBase:r3(ssBase),active:$('#fActive').value==='1',notes:$('#fNotes').value.trim(),updated:nowStr()};
+  if(editingId){const i=DB.employees.findIndex(x=>x.id===editingId);rec.created=DB.employees[i].created;DB.employees[i]=rec;}
+  else{rec.created=nowStr();DB.employees.push(rec);}
+  if(save()){toast(editingId?'تم تعديل الموظف':'تمت إضافة الموظف');closeEmp();renderAll();}
+});
+function delEmp(id){
+  const e=DB.employees.find(x=>x.id===id);if(!e)return;
+  const used=Object.values(DB.sheets).some(s=>s.rows.some(r=>r.empId===id));
+  if(used){if(!confirm('الموظف "'+e.name+'" موجود في كشوف سابقة. يُفضَّل إيقافه بدل حذفه. هل تريد إيقافه؟')){return;}e.active=false;e.updated=nowStr();}
+  else{if(!confirm('حذف الموظف "'+e.name+'" نهائياً؟'))return;DB.employees=DB.employees.filter(x=>x.id!==id);}
+  if(save()){toast('تم');renderAll();}
+}
+function renderEmployees(){
+  const q=($('#empSearch').value||'').trim(),showOff=$('#empShowInactive').checked;
+  const list=DB.employees.filter(e=>(showOff||e.active)&&(!q||(e.name+' '+(e.job||'')).includes(q)));
+  const tb=$('#empBody');tb.innerHTML='';
+  let tB=0,tE=0,tC=0;
+  if(!list.length){tb.innerHTML='<tr><td colspan="11" class="empty">لا يوجد موظفون. اضغط «+ موظف جديد» للبدء.</td></tr>';}
+  list.forEach((e,i)=>{
+    const c=ssCalc(e.ssBase,e.ssOn);if(e.active){tB+=e.basic;tE+=c.emp;tC+=c.co;}
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td class="name">${esc(e.name)}${e.notes?' <span class="muted" title="'+esc(e.notes)+'">ⓘ</span>':''}</td><td>${esc(e.job)}</td><td>${esc(e.hire)}</td>
+      <td class="num">${fmt(e.basic)}</td><td>${e.ssOn?'<span class="badge on">نعم</span>':'<span class="badge off">لا</span>'}</td>
+      <td class="num">${e.ssOn?fmt(e.ssBase):'—'}</td><td class="num">${fmt(c.emp)}</td><td class="num">${fmt(c.co)}</td>
+      <td>${e.active?'<span class="badge on">نشط</span>':'<span class="badge off">موقوف</span>'}</td>
+      <td class="no-print row-actions"><button class="btn" data-a="edit">تعديل</button> <button class="btn danger" data-a="del">حذف</button></td>`;
+    tr.querySelector('[data-a=edit]').onclick=()=>openEmp(e.id);
+    tr.querySelector('[data-a=del]').onclick=()=>delEmp(e.id);
+    tb.appendChild(tr);
+  });
+  $('#empFoot').innerHTML=list.length?`<tr><td colspan="4">الإجمالي (النشطون)</td><td class="num">${fmt(tB)}</td><td></td><td></td><td class="num">${fmt(tE)}</td><td class="num">${fmt(tC)}</td><td colspan="2"></td></tr>`:'';
+}
+$('#empSearch').addEventListener('input',renderEmployees);
+$('#empShowInactive').addEventListener('change',renderEmployees);
+
+/* ---------- كشف الرواتب ---------- */
+function curMonth(){return $('#payMonth').value;}
+function sheet(){return DB.sheets[curMonth()]||null;}
+function rowNet(r){return r3(n(r.basic)-n(r.ss)-n(r.adv)-n(r.draw)-n(r.ded)+n(r.extra));}
+function recalcRow(r,rates){const c=ssCalc(r.ssBase,r.ssOn,rates);r.ss=c.emp;r.ssCo=c.co;r.net=rowNet(r);}
+
+function buildSheet(){
+  const ym=curMonth();if(!ym){toast('اختر الشهر أولاً',true);return;}
+  const act=DB.employees.filter(e=>e.active);
+  if(!act.length){toast('لا يوجد موظفون نشطون. أضف الموظفين أولاً.',true);return;}
+  let s=DB.sheets[ym];
+  if(s&&s.locked){toast('الكشف معتمد. فك الاعتماد أولاً.',true);return;}
+  if(!s){s={month:ym,locked:false,rates:{empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling},rows:[],created:nowStr()};DB.sheets[ym]=s;}
+  else{s.rates={empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling};}
+  let added=0;
+  act.forEach(e=>{
+    if(s.rows.some(r=>r.empId===e.id))return;
+    const r={empId:e.id,name:e.name,basic:e.basic,ssOn:e.ssOn,ssBase:e.ssBase,adv:0,draw:0,ded:0,extra:0,notes:''};
+    recalcRow(r,s.rates);s.rows.push(r);added++;
+  });
+  s.rows.forEach(r=>recalcRow(r,s.rates));
+  s.updated=nowStr();
+  if(save()){toast(added?'تمت إضافة '+added+' موظف للكشف':'الكشف محدَّث');renderPayroll();}
+}
+function refreshFromMaster(){
+  const s=sheet();if(!s){toast('لا يوجد كشف لهذا الشهر',true);return;}
+  if(s.locked){toast('الكشف معتمد',true);return;}
+  s.rates={empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling};
+  let ch=0;
+  s.rows.forEach(r=>{const e=DB.employees.find(x=>x.id===r.empId);if(!e)return;
+    if(r.basic!==e.basic||r.ssBase!==e.ssBase||r.ssOn!==e.ssOn||r.name!==e.name)ch++;
+    r.basic=e.basic;r.ssBase=e.ssBase;r.ssOn=e.ssOn;r.name=e.name;recalcRow(r,s.rates);});
+  s.updated=nowStr();
+  if(save()){toast('تم تحديث '+ch+' سطر من بيانات الموظفين');renderPayroll();}
+}
+function renderPayroll(){
+  const ym=curMonth(),s=sheet();
+  const tb=$('#payBody'),tf=$('#payFoot');tb.innerHTML='';tf.innerHTML='';
+  $('#prTitle').textContent='كشف الرواتب';$('#prShop').textContent=DB.settings.shop||'';$('#prMonth').textContent='شهر: '+monthLabel(ym);$('#prDate').textContent=new Date().toLocaleDateString('en-GB');
+  const lk=s&&s.locked;
+  $('#payStatus').innerHTML=!s?'<span class="muted">لا يوجد كشف لهذا الشهر</span>':lk?'<span class="badge locked">معتمد — '+esc(s.lockedAt||'')+'</span>':'<span class="badge draft">مسودة</span>';
+  $('#btnLock').disabled=!s||lk;$('#btnUnlock').disabled=!s||!lk;$('#btnRefreshMaster').disabled=!s||lk;$('#btnDeleteSheet').disabled=!s||lk;
+  $('#btnPrint').disabled=!s;$('#btnExcel').disabled=!s;
+  if(!s){tb.innerHTML='<tr><td colspan="11" class="empty">اختر الشهر ثم اضغط «إنشاء / تحديث كشف الشهر» لجلب الموظفين النشطين.</td></tr>';$('#payCards').innerHTML='';return;}
+  $('#prSS').textContent='نسبة الضمان (حصة الموظف): '+s.rates.empRate+'%';
+  const T={basic:0,ssBase:0,ss:0,ssCo:0,adv:0,draw:0,ded:0,extra:0,net:0};
+  s.rows.forEach((r,i)=>{
+    recalcRow(r,s.rates);
+    Object.keys(T).forEach(k=>T[k]+=(k==='ssBase'&&!r.ssOn)?0:n(r[k]));
+    const tr=document.createElement('tr');
+    const cell=(k)=>lk?`<td class="num">${fmt(r[k])}</td>`:`<td><input class="cell" type="number" step="0.001" min="0" data-k="${k}" data-i="${i}" value="${r[k]||''}" placeholder="0"></td>`;
+    tr.innerHTML=`<td>${i+1}</td><td class="name">${esc(r.name)}</td><td class="num">${fmt(r.basic)}</td>
+      <td class="num muted">${r.ssOn?fmt(r.ssBase):'—'}</td>
+      <td class="num calc" title="${fmt(r.ssBase)} × ${s.rates.empRate}%">${fmt(r.ss)}</td>
+      ${cell('adv')}${cell('draw')}${cell('ded')}${cell('extra')}
+      <td class="num calc ${r.net<0?'neg':''}">${fmt(r.net)}</td>
+      <td>${lk?esc(r.notes):`<input class="cell note" type="text" data-k="notes" data-i="${i}" value="${esc(r.notes)}">`}${lk?'':` <button class="btn danger no-print" style="padding:2px 6px;font-size:11px" data-del="${i}" title="إزالة السطر من الكشف">✕</button>`}</td>`;
+    tb.appendChild(tr);
+  });
+  tf.innerHTML=`<tr><td colspan="2">الإجمالي</td><td class="num">${fmt(T.basic)}</td><td class="num">${fmt(T.ssBase)}</td><td class="num">${fmt(T.ss)}</td><td class="num">${fmt(T.adv)}</td><td class="num">${fmt(T.draw)}</td><td class="num">${fmt(T.ded)}</td><td class="num">${fmt(T.extra)}</td><td class="num">${fmt(T.net)}</td><td></td></tr>`;
+  tb.querySelectorAll('input.cell').forEach(inp=>{
+    inp.addEventListener('change',()=>{
+      const r=s.rows[+inp.dataset.i],k=inp.dataset.k;
+      if(k==='notes')r.notes=inp.value.trim();
+      else{const v=n(inp.value);if(v<0){toast('لا يُسمح بقيم سالبة',true);inp.value=r[k]||'';return;}r[k]=r3(v);}
+      s.updated=nowStr();save();
+      const keep=document.activeElement===inp;renderPayroll();
+      if(keep){const again=tb.querySelector(`input[data-k="${k}"][data-i="${inp.dataset.i}"]`);if(again)again.focus();}
+    });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();const all=[...tb.querySelectorAll('input.cell')];const ix=all.indexOf(inp);inp.blur();if(all[ix+1])setTimeout(()=>{const again=[...tb.querySelectorAll('input.cell')][ix+1];if(again){again.focus();again.select&&again.select();}},0);} });
+  });
+  tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const r=s.rows[+b.dataset.del];if(!confirm('إزالة "'+r.name+'" من كشف هذا الشهر؟'))return;s.rows.splice(+b.dataset.del,1);s.updated=nowStr();save();renderPayroll();});
+  const negs=s.rows.filter(r=>r.net<0).length;
+  $('#payCards').innerHTML=`
+    <div class="card"><div class="l">عدد الموظفين</div><div class="v">${s.rows.length}</div></div>
+    <div class="card"><div class="l">إجمالي الرواتب الأساسية</div><div class="v">${fmt(T.basic)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">ضمان — حصة الموظفين (${s.rates.empRate}%)</div><div class="v">${fmt(T.ss)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">ضمان — حصة المنشأة (${s.rates.coRate}%)</div><div class="v">${fmt(T.ssCo)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">إجمالي المستحق لمؤسسة الضمان</div><div class="v">${fmt(T.ss+T.ssCo)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">صافي المدفوع للموظفين</div><div class="v">${fmt(T.net)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">الكلفة الكلية على المنشأة</div><div class="v">${fmt(T.basic+T.extra+T.ssCo)} <small>JOD</small></div></div>
+    ${negs?`<div class="card" style="border-color:#fecaca;background:#fef2f2"><div class="l">تنبيه</div><div class="v neg" style="font-size:14px">${negs} موظف باقي راتبه سالب</div></div>`:''}`;
+}
+$('#payMonth').addEventListener('change',renderPayroll);
+$('#btnBuild').addEventListener('click',buildSheet);
+$('#btnRefreshMaster').addEventListener('click',refreshFromMaster);
+$('#btnLock').addEventListener('click',()=>{const s=sheet();if(!s)return;if(!confirm('اعتماد كشف '+monthLabel(s.month)+'؟ لن يمكن التعديل عليه بعد الاعتماد إلا بفك الاعتماد.'))return;s.locked=true;s.lockedAt=nowStr();s.updated=nowStr();if(save()){toast('تم اعتماد الكشف');renderPayroll();}});
+$('#btnUnlock').addEventListener('click',()=>{const s=sheet();if(!s)return;if(!confirm('فك اعتماد الكشف والسماح بالتعديل؟'))return;s.locked=false;s.updated=nowStr();if(save()){toast('تم فك الاعتماد');renderPayroll();}});
+$('#btnDeleteSheet').addEventListener('click',()=>{const s=sheet();if(!s)return;if(!confirm('حذف كشف '+monthLabel(s.month)+' بالكامل؟'))return;delete DB.sheets[s.month];if(save()){toast('تم حذف الكشف');renderPayroll();}});
+$('#btnPrint').addEventListener('click',()=>window.print());
+$('#btnExcel').addEventListener('click',()=>{
+  const s=sheet();if(!s)return;
+  const H=['#','اسماء الموظفين','الراتب الاساسي','المبلغ الخاضع للضمان','الضمان (حصة الموظف)','حصة المنشأة','السلف','المسحوبات','الخصم','الاضافي','باقي الراتب','الملاحظات'];
+  const rows=s.rows.map((r,i)=>[i+1,r.name,r.basic,r.ssBase,r.ss,r.ssCo,r.adv,r.draw,r.ded,r.extra,r.net,r.notes]);
+  const T=rows.reduce((a,r)=>{for(let k=2;k<=10;k++)a[k]=(a[k]||0)+n(r[k]);return a;},[]);
+  rows.push(['','الإجمالي',T[2],T[3],T[4],T[5],T[6],T[7],T[8],T[9],T[10],'']);
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const csv='﻿'+['كشف الرواتب — '+(DB.settings.shop||'')+' — '+monthLabel(s.month)+' — نسبة الضمان '+s.rates.empRate+'%',H.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\r\n');
+  dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'كشف_الرواتب_'+s.month+'.csv');
+});
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+
+/* ---------- الكشوف السابقة ---------- */
+function renderHistory(){
+  const tb=$('#histBody');tb.innerHTML='';
+  const months=Object.keys(DB.sheets).sort().reverse();
+  if(!months.length){tb.innerHTML='<tr><td colspan="10" class="empty">لا توجد كشوف محفوظة بعد.</td></tr>';return;}
+  months.forEach((m,i)=>{
+    const s=DB.sheets[m];const T={basic:0,ss:0,ssCo:0,net:0};s.rows.forEach(r=>{recalcRow(r,s.rates);T.basic+=r.basic;T.ss+=r.ss;T.ssCo+=r.ssCo;T.net+=r.net;});
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${monthLabel(m)}</td><td>${s.locked?'<span class="badge locked">معتمد</span>':'<span class="badge draft">مسودة</span>'}</td><td>${s.rows.length}</td><td class="num">${fmt(T.basic)}</td><td class="num">${fmt(T.ss)}</td><td class="num">${fmt(T.ssCo)}</td><td class="num">${fmt(T.net)}</td><td>${esc(s.updated||s.created||'')}</td><td><button class="btn">فتح</button></td>`;
+    tr.querySelector('button').onclick=()=>{$('#payMonth').value=m;document.querySelector('nav.tabs button[data-tab=payroll]').click();renderPayroll();};
+    tb.appendChild(tr);
+  });
+}
+
+/* ---------- نسخ احتياطي ---------- */
+$('#btnBackup').addEventListener('click',()=>{dl(new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}),'رواتب_نسخة_احتياطية_'+new Date().toISOString().slice(0,10)+'.json');toast('تم تنزيل النسخة الاحتياطية');});
+$('#btnRestore').addEventListener('click',()=>$('#fileRestore').click());
+$('#fileRestore').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||!Array.isArray(d.employees)||typeof d.sheets!=='object')throw new Error('بنية الملف غير صحيحة');
+    if(!confirm('استعادة النسخة ستستبدل جميع البيانات الحالية ('+DB.employees.length+' موظف، '+Object.keys(DB.sheets).length+' كشف). متابعة؟'))return;
+    DB=Object.assign({},DEFAULTS,d,{settings:Object.assign({},DEFAULTS.settings,d.settings||{})});if(save()){toast('تمت الاستعادة');renderAll();}}
+    catch(err){toast('فشل الاستعادة: '+err.message,true);}
+    e.target.value='';};
+  rd.readAsText(f);
+});
+
+/* ---------- تشغيل ---------- */
+function renderAll(){renderSettings();renderEmployees();renderPayroll();renderHistory();}
+(function init(){
+  const d=new Date();$('#payMonth').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  renderAll();
+})();
+})();
+</script>
+</body>
+</html>
