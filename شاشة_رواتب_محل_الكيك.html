@@ -183,7 +183,7 @@
       <thead>
         <tr>
           <th>#</th><th>الاسم</th><th>المسمى الوظيفي</th><th>تاريخ التعيين</th>
-          <th>الراتب الأساسي</th><th>مشترك بالضمان</th><th>المبلغ الخاضع للضمان</th>
+          <th>الراتب الأساسي</th><th>مشترك بالضمان</th><th>نوع المهنة</th><th>المبلغ الخاضع للضمان</th>
           <th>حصة الموظف</th><th>حصة المنشأة</th><th>الحالة</th><th class="no-print">إجراءات</th>
         </tr>
       </thead>
@@ -207,8 +207,10 @@
 <section class="tab" id="tab-settings">
   <div class="grid">
     <div class="field"><label>اسم المنشأة (يظهر في الطباعة)</label><input id="setShop" placeholder="مثال: محل كيك ..."></div>
-    <div class="field"><label>نسبة الضمان الاجتماعي — حصة الموظف %</label><input type="number" step="0.01" min="0" max="100" id="setEmpRate"><span class="hint">هي النسبة التي تُخصم من راتب الموظف (في الأردن حالياً 7.5%).</span></div>
-    <div class="field"><label>نسبة الضمان الاجتماعي — حصة المنشأة %</label><input type="number" step="0.01" min="0" max="100" id="setCoRate"><span class="hint">تتحملها المنشأة ولا تُخصم من الموظف (في الأردن حالياً 14.25%). تُستخدم للتقارير فقط.</span></div>
+    <div class="field"><label>مهن عادية — حصة الموظف %</label><input type="number" step="0.01" min="0" max="100" id="setEmpRate"><span class="hint">تُخصم من راتب الموظف (الافتراضي 7.5%).</span></div>
+    <div class="field"><label>مهن عادية — حصة المنشأة %</label><input type="number" step="0.01" min="0" max="100" id="setCoRate"><span class="hint">تتحملها المنشأة ولا تُخصم من الموظف (الافتراضي 14.4%).</span></div>
+    <div class="field"><label>مهن خطرة — حصة الموظف %</label><input type="number" step="0.01" min="0" max="100" id="setEmpRateHaz"><span class="hint">الافتراضي 7.5%.</span></div>
+    <div class="field"><label>مهن خطرة — حصة المنشأة %</label><input type="number" step="0.01" min="0" max="100" id="setCoRateHaz"><span class="hint">الافتراضي 15.4%. تُطبَّق على الموظف المؤشَّر «مهنة خطرة» في بطاقته.</span></div>
     <div class="field"><label>سقف الراتب الخاضع للضمان (اختياري)</label><input type="number" step="0.001" min="0" id="setCeiling" placeholder="اتركه فارغاً بلا سقف"><span class="hint">إن وُضع، لا يُحتسب الضمان على ما يزيد عن هذا المبلغ.</span></div>
     <div class="field"><label>عدد المنازل العشرية في العرض</label><select id="setDecimals"><option value="3">3 (فلس)</option><option value="2">2</option><option value="0">0</option></select></div>
   </div>
@@ -234,14 +236,15 @@
       <div class="field"><label>تاريخ التعيين</label><input type="date" id="fHire"></div>
       <div class="field"><label>رقم الضمان / الرقم الوطني</label><input id="fSSN"></div>
       <div class="field"><label>الراتب الأساسي (JOD) *</label><input type="number" step="0.001" min="0" id="fBasic"></div>
-      <div class="field check"><input type="checkbox" id="fSSOn" checked><label for="fSSOn" style="font-size:13px;color:var(--ink)">مشترك بالضمان الاجتماعي</label></div>
+      <div class="field check"><input type="checkbox" id="fSSOn" checked><label for="fSSOn" style="font-size:13px;color:var(--ink)">مشترك بالضمان الاجتماعي</label>
+        &nbsp;&nbsp;<input type="checkbox" id="fHaz"><label for="fHaz" style="font-size:13px;color:var(--ink)" title="تُطبَّق نسبة حصة المنشأة للمهن الخطرة">مهنة خطرة</label></div>
       <div class="field"><label>المبلغ الخاضع للضمان (JOD) *</label><input type="number" step="0.001" min="0" id="fSSBase"><span class="hint">قد يختلف عن الراتب الأساسي (الراتب المصرَّح به للضمان). <a href="#" id="lnkSameAsBasic">نفس الراتب الأساسي</a></span></div>
       <div class="field"><label>الحالة</label><select id="fActive"><option value="1">نشط</option><option value="0">موقوف</option></select></div>
       <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><textarea id="fNotes" rows="2"></textarea></div>
     </div>
     <div class="ss-preview">
-      <div>حصة الموظف (تُخصم من الراتب)<b id="pvEmp">0.000</b></div>
-      <div>حصة المنشأة<b id="pvCo">0.000</b></div>
+      <div>حصة الموظف (تُخصم من الراتب) <span id="pvEmpR"></span><b id="pvEmp">0.000</b></div>
+      <div>حصة المنشأة <span id="pvCoR"></span><b id="pvCo">0.000</b></div>
       <div>إجمالي المستحق للضمان<b id="pvTot">0.000</b></div>
     </div>
     <div class="actions">
@@ -252,7 +255,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<footer>شاشة رواتب محل الكيك — الإصدار v1.0</footer>
+<footer>شاشة رواتب محل الكيك — الإصدار v1.1</footer>
 
 <script>
 (function(){
@@ -260,11 +263,14 @@
 
 /* ---------- التخزين ---------- */
 const KEY='kfc_cake_payroll_v1';
-const DEFAULTS={settings:{shop:'',empRate:7.5,coRate:14.25,ceiling:null,decimals:3},employees:[],sheets:{}};
+const DEFAULTS={settings:{shop:'',empRate:7.5,coRate:14.4,empRateHaz:7.5,coRateHaz:15.4,ceiling:null,decimals:3},employees:[],sheets:{}};
 let DB=load();
 
 function load(){
-  try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);return Object.assign({},DEFAULTS,d,{settings:Object.assign({},DEFAULTS.settings,d.settings||{})});}}catch(e){console.error(e);}
+  try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);const db=Object.assign({},DEFAULTS,d,{settings:Object.assign({},DEFAULTS.settings,d.settings||{})});
+    if(d.settings&&d.settings.coRate===14.25&&d.settings.coRateHaz==null)db.settings.coRate=14.4;
+    Object.values(db.sheets||{}).forEach(sh=>{sh.rates=Object.assign({empRateHaz:sh.rates.empRate,coRateHaz:sh.rates.coRate},sh.rates);});
+    return db;}}catch(e){console.error(e);}
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
 function save(){
@@ -284,12 +290,15 @@ function monthLabel(ym){if(!ym)return'';const [y,m]=ym.split('-');const names=['
 function nowStr(){return new Date().toLocaleString('en-GB');}
 
 /* احتساب الضمان حسب نسبة ومبلغ خاضع وسقف */
-function ssCalc(base,enrolled,rates){
+function ratesOf(rates,haz){rates=rates||DB.settings;return haz?{emp:n(rates.empRateHaz),co:n(rates.coRateHaz)}:{emp:n(rates.empRate),co:n(rates.coRate)};}
+function snapRates(){const s=DB.settings;return{empRate:s.empRate,coRate:s.coRate,empRateHaz:s.empRateHaz,coRateHaz:s.coRateHaz,ceiling:s.ceiling};}
+function ssCalc(base,enrolled,rates,haz){
   rates=rates||DB.settings;
-  if(!enrolled)return{emp:0,co:0,base:0};
+  const R=ratesOf(rates,haz);
+  if(!enrolled)return{emp:0,co:0,base:0,empRate:R.emp,coRate:R.co};
   let b=n(base);
   if(rates.ceiling!=null&&rates.ceiling!==''&&n(rates.ceiling)>0)b=Math.min(b,n(rates.ceiling));
-  return{emp:r3(b*n(rates.empRate)/100),co:r3(b*n(rates.coRate)/100),base:b};
+  return{emp:r3(b*R.emp/100),co:r3(b*R.co/100),base:b,empRate:R.emp,coRate:R.co};
 }
 
 /* ---------- التبويبات ---------- */
@@ -304,16 +313,16 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('clic
 /* ---------- الإعدادات ---------- */
 function renderSettings(){
   const s=DB.settings;
-  $('#setShop').value=s.shop||'';$('#setEmpRate').value=s.empRate;$('#setCoRate').value=s.coRate;
+  $('#setShop').value=s.shop||'';$('#setEmpRate').value=s.empRate;$('#setCoRate').value=s.coRate;$('#setEmpRateHaz').value=s.empRateHaz;$('#setCoRateHaz').value=s.coRateHaz;
   $('#setCeiling').value=s.ceiling==null?'':s.ceiling;$('#setDecimals').value=String(s.decimals);
   $('#hdrTitle').textContent='كشف الرواتب'+(s.shop?' — '+s.shop:'');
-  $('#hdrStats').textContent='ضمان: موظف '+s.empRate+'% / منشأة '+s.coRate+'%';
+  $('#hdrStats').textContent='ضمان عادي: '+s.empRate+'% / '+s.coRate+'%  —  خطر: '+s.empRateHaz+'% / '+s.coRateHaz+'%';
 }
 $('#btnSaveSettings').addEventListener('click',()=>{
-  const er=n($('#setEmpRate').value),cr=n($('#setCoRate').value);
-  if(er<0||er>100||cr<0||cr>100){toast('النسبة يجب أن تكون بين 0 و 100',true);return;}
+  const er=n($('#setEmpRate').value),cr=n($('#setCoRate').value),erh=n($('#setEmpRateHaz').value),crh=n($('#setCoRateHaz').value);
+  if([er,cr,erh,crh].some(x=>x<0||x>100)){toast('النسبة يجب أن تكون بين 0 و 100',true);return;}
   const c=$('#setCeiling').value.trim();
-  DB.settings={shop:$('#setShop').value.trim(),empRate:er,coRate:cr,ceiling:c===''?null:n(c),decimals:+$('#setDecimals').value};
+  DB.settings={shop:$('#setShop').value.trim(),empRate:er,coRate:cr,empRateHaz:erh,coRateHaz:crh,ceiling:c===''?null:n(c),decimals:+$('#setDecimals').value};
   if(save()){toast('تم حفظ الإعدادات');renderAll();}
 });
 
@@ -325,16 +334,17 @@ function openEmp(id){
   $('#empModalTitle').textContent=e?'تعديل موظف: '+e.name:'تعريف موظف جديد';
   $('#fName').value=e?e.name:'';$('#fJob').value=e?e.job||'':'';$('#fHire').value=e?e.hire||'':'';
   $('#fSSN').value=e?e.ssn||'':'';$('#fBasic').value=e?e.basic:'';$('#fSSOn').checked=e?!!e.ssOn:true;
-  $('#fSSBase').value=e?e.ssBase:'';$('#fActive').value=e?(e.active?'1':'0'):'1';$('#fNotes').value=e?e.notes||'':'';
+  $('#fSSBase').value=e?e.ssBase:'';$('#fHaz').checked=e?!!e.haz:false;$('#fActive').value=e?(e.active?'1':'0'):'1';$('#fNotes').value=e?e.notes||'':'';
   previewSS();$('#empModal').classList.add('open');setTimeout(()=>$('#fName').focus(),50);
 }
 function closeEmp(){$('#empModal').classList.remove('open');editingId=null;}
 function previewSS(){
-  const c=ssCalc($('#fSSBase').value,$('#fSSOn').checked);
+  const c=ssCalc($('#fSSBase').value,$('#fSSOn').checked,null,$('#fHaz').checked);
   $('#pvEmp').textContent=fmt(c.emp);$('#pvCo').textContent=fmt(c.co);$('#pvTot').textContent=fmt(c.emp+c.co);
-  $('#fSSBase').disabled=!$('#fSSOn').checked;
+  $('#pvEmpR').textContent='('+c.empRate+'%)';$('#pvCoR').textContent='('+c.coRate+'%)';
+  $('#fSSBase').disabled=!$('#fSSOn').checked;$('#fHaz').disabled=!$('#fSSOn').checked;
 }
-['fSSBase','fSSOn','fBasic'].forEach(id=>$('#'+id).addEventListener('input',previewSS));
+['fSSBase','fSSOn','fBasic','fHaz'].forEach(id=>$('#'+id).addEventListener('input',previewSS));
 $('#fBasic').addEventListener('input',()=>{ if(!editingId && ($('#fSSBase').value===''||$('#fSSBase').dataset.auto==='1')){$('#fSSBase').value=$('#fBasic').value;$('#fSSBase').dataset.auto='1';previewSS();}});
 $('#fSSBase').addEventListener('input',()=>{$('#fSSBase').dataset.auto='0';});
 $('#lnkSameAsBasic').addEventListener('click',e=>{e.preventDefault();$('#fSSBase').value=$('#fBasic').value;previewSS();});
@@ -350,7 +360,7 @@ $('#btnSaveEmp').addEventListener('click',()=>{
   const dup=DB.employees.find(x=>x.name===name&&x.id!==editingId);
   if(dup&&!confirm('يوجد موظف بنفس الاسم. هل تريد المتابعة؟'))return;
   const rec={id:editingId||uid(),name,job:$('#fJob').value.trim(),hire:$('#fHire').value,ssn:$('#fSSN').value.trim(),
-    basic:r3(basic),ssOn,ssBase:r3(ssBase),active:$('#fActive').value==='1',notes:$('#fNotes').value.trim(),updated:nowStr()};
+    basic:r3(basic),ssOn,ssBase:r3(ssBase),haz:ssOn&&$('#fHaz').checked,active:$('#fActive').value==='1',notes:$('#fNotes').value.trim(),updated:nowStr()};
   if(editingId){const i=DB.employees.findIndex(x=>x.id===editingId);rec.created=DB.employees[i].created;DB.employees[i]=rec;}
   else{rec.created=nowStr();DB.employees.push(rec);}
   if(save()){toast(editingId?'تم تعديل الموظف':'تمت إضافة الموظف');closeEmp();renderAll();}
@@ -367,20 +377,21 @@ function renderEmployees(){
   const list=DB.employees.filter(e=>(showOff||e.active)&&(!q||(e.name+' '+(e.job||'')).includes(q)));
   const tb=$('#empBody');tb.innerHTML='';
   let tB=0,tE=0,tC=0;
-  if(!list.length){tb.innerHTML='<tr><td colspan="11" class="empty">لا يوجد موظفون. اضغط «+ موظف جديد» للبدء.</td></tr>';}
+  if(!list.length){tb.innerHTML='<tr><td colspan="12" class="empty">لا يوجد موظفون. اضغط «+ موظف جديد» للبدء.</td></tr>';}
   list.forEach((e,i)=>{
-    const c=ssCalc(e.ssBase,e.ssOn);if(e.active){tB+=e.basic;tE+=c.emp;tC+=c.co;}
+    const c=ssCalc(e.ssBase,e.ssOn,null,e.haz);if(e.active){tB+=e.basic;tE+=c.emp;tC+=c.co;}
     const tr=document.createElement('tr');
     tr.innerHTML=`<td>${i+1}</td><td class="name">${esc(e.name)}${e.notes?' <span class="muted" title="'+esc(e.notes)+'">ⓘ</span>':''}</td><td>${esc(e.job)}</td><td>${esc(e.hire)}</td>
       <td class="num">${fmt(e.basic)}</td><td>${e.ssOn?'<span class="badge on">نعم</span>':'<span class="badge off">لا</span>'}</td>
-      <td class="num">${e.ssOn?fmt(e.ssBase):'—'}</td><td class="num">${fmt(c.emp)}</td><td class="num">${fmt(c.co)}</td>
+      <td>${!e.ssOn?'—':e.haz?'<span class="badge draft">خطرة</span>':'عادية'}</td>
+      <td class="num">${e.ssOn?fmt(e.ssBase):'—'}</td><td class="num" title="${c.empRate}%">${fmt(c.emp)}</td><td class="num" title="${c.coRate}%">${fmt(c.co)}</td>
       <td>${e.active?'<span class="badge on">نشط</span>':'<span class="badge off">موقوف</span>'}</td>
       <td class="no-print row-actions"><button class="btn" data-a="edit">تعديل</button> <button class="btn danger" data-a="del">حذف</button></td>`;
     tr.querySelector('[data-a=edit]').onclick=()=>openEmp(e.id);
     tr.querySelector('[data-a=del]').onclick=()=>delEmp(e.id);
     tb.appendChild(tr);
   });
-  $('#empFoot').innerHTML=list.length?`<tr><td colspan="4">الإجمالي (النشطون)</td><td class="num">${fmt(tB)}</td><td></td><td></td><td class="num">${fmt(tE)}</td><td class="num">${fmt(tC)}</td><td colspan="2"></td></tr>`:'';
+  $('#empFoot').innerHTML=list.length?`<tr><td colspan="4">الإجمالي (النشطون)</td><td class="num">${fmt(tB)}</td><td></td><td></td><td></td><td class="num">${fmt(tE)}</td><td class="num">${fmt(tC)}</td><td colspan="2"></td></tr>`:'';
 }
 $('#empSearch').addEventListener('input',renderEmployees);
 $('#empShowInactive').addEventListener('change',renderEmployees);
@@ -389,7 +400,7 @@ $('#empShowInactive').addEventListener('change',renderEmployees);
 function curMonth(){return $('#payMonth').value;}
 function sheet(){return DB.sheets[curMonth()]||null;}
 function rowNet(r){return r3(n(r.basic)-n(r.ss)-n(r.adv)-n(r.draw)-n(r.ded)+n(r.extra));}
-function recalcRow(r,rates){const c=ssCalc(r.ssBase,r.ssOn,rates);r.ss=c.emp;r.ssCo=c.co;r.net=rowNet(r);}
+function recalcRow(r,rates){const c=ssCalc(r.ssBase,r.ssOn,rates,r.haz);r.ss=c.emp;r.ssCo=c.co;r.empRate=c.empRate;r.coRate=c.coRate;r.net=rowNet(r);}
 
 function buildSheet(){
   const ym=curMonth();if(!ym){toast('اختر الشهر أولاً',true);return;}
@@ -397,12 +408,12 @@ function buildSheet(){
   if(!act.length){toast('لا يوجد موظفون نشطون. أضف الموظفين أولاً.',true);return;}
   let s=DB.sheets[ym];
   if(s&&s.locked){toast('الكشف معتمد. فك الاعتماد أولاً.',true);return;}
-  if(!s){s={month:ym,locked:false,rates:{empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling},rows:[],created:nowStr()};DB.sheets[ym]=s;}
-  else{s.rates={empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling};}
+  if(!s){s={month:ym,locked:false,rates:snapRates(),rows:[],created:nowStr()};DB.sheets[ym]=s;}
+  else{s.rates=snapRates();}
   let added=0;
   act.forEach(e=>{
     if(s.rows.some(r=>r.empId===e.id))return;
-    const r={empId:e.id,name:e.name,basic:e.basic,ssOn:e.ssOn,ssBase:e.ssBase,adv:0,draw:0,ded:0,extra:0,notes:''};
+    const r={empId:e.id,name:e.name,basic:e.basic,ssOn:e.ssOn,ssBase:e.ssBase,haz:!!e.haz,adv:0,draw:0,ded:0,extra:0,notes:''};
     recalcRow(r,s.rates);s.rows.push(r);added++;
   });
   s.rows.forEach(r=>recalcRow(r,s.rates));
@@ -412,11 +423,11 @@ function buildSheet(){
 function refreshFromMaster(){
   const s=sheet();if(!s){toast('لا يوجد كشف لهذا الشهر',true);return;}
   if(s.locked){toast('الكشف معتمد',true);return;}
-  s.rates={empRate:DB.settings.empRate,coRate:DB.settings.coRate,ceiling:DB.settings.ceiling};
+  s.rates=snapRates();
   let ch=0;
   s.rows.forEach(r=>{const e=DB.employees.find(x=>x.id===r.empId);if(!e)return;
-    if(r.basic!==e.basic||r.ssBase!==e.ssBase||r.ssOn!==e.ssOn||r.name!==e.name)ch++;
-    r.basic=e.basic;r.ssBase=e.ssBase;r.ssOn=e.ssOn;r.name=e.name;recalcRow(r,s.rates);});
+    if(r.basic!==e.basic||r.ssBase!==e.ssBase||r.ssOn!==e.ssOn||r.name!==e.name||!!r.haz!==!!e.haz)ch++;
+    r.basic=e.basic;r.ssBase=e.ssBase;r.ssOn=e.ssOn;r.name=e.name;r.haz=!!e.haz;recalcRow(r,s.rates);});
   s.updated=nowStr();
   if(save()){toast('تم تحديث '+ch+' سطر من بيانات الموظفين');renderPayroll();}
 }
@@ -429,7 +440,7 @@ function renderPayroll(){
   $('#btnLock').disabled=!s||lk;$('#btnUnlock').disabled=!s||!lk;$('#btnRefreshMaster').disabled=!s||lk;$('#btnDeleteSheet').disabled=!s||lk;
   $('#btnPrint').disabled=!s;$('#btnExcel').disabled=!s;
   if(!s){tb.innerHTML='<tr><td colspan="11" class="empty">اختر الشهر ثم اضغط «إنشاء / تحديث كشف الشهر» لجلب الموظفين النشطين.</td></tr>';$('#payCards').innerHTML='';return;}
-  $('#prSS').textContent='نسبة الضمان (حصة الموظف): '+s.rates.empRate+'%';
+  $('#prSS').textContent='الضمان: عادي '+s.rates.empRate+'% / '+s.rates.coRate+'% — خطر '+(s.rates.empRateHaz!=null?s.rates.empRateHaz:s.rates.empRate)+'% / '+(s.rates.coRateHaz!=null?s.rates.coRateHaz:s.rates.coRate)+'%';
   const T={basic:0,ssBase:0,ss:0,ssCo:0,adv:0,draw:0,ded:0,extra:0,net:0};
   s.rows.forEach((r,i)=>{
     recalcRow(r,s.rates);
@@ -437,8 +448,8 @@ function renderPayroll(){
     const tr=document.createElement('tr');
     const cell=(k)=>lk?`<td class="num">${fmt(r[k])}</td>`:`<td><input class="cell" type="number" step="0.001" min="0" data-k="${k}" data-i="${i}" value="${r[k]||''}" placeholder="0"></td>`;
     tr.innerHTML=`<td>${i+1}</td><td class="name">${esc(r.name)}</td><td class="num">${fmt(r.basic)}</td>
-      <td class="num muted">${r.ssOn?fmt(r.ssBase):'—'}</td>
-      <td class="num calc" title="${fmt(r.ssBase)} × ${s.rates.empRate}%">${fmt(r.ss)}</td>
+      <td class="num muted">${r.ssOn?fmt(r.ssBase)+(r.haz?' <span class="badge draft" style="font-size:10px;padding:0 5px" title="مهنة خطرة — حصة المنشأة '+r.coRate+'%">خ</span>':''):'—'}</td>
+      <td class="num calc" title="${fmt(r.ssBase)} × ${r.empRate}%${r.haz?' (مهنة خطرة)':''}">${fmt(r.ss)}</td>
       ${cell('adv')}${cell('draw')}${cell('ded')}${cell('extra')}
       <td class="num calc ${r.net<0?'neg':''}">${fmt(r.net)}</td>
       <td>${lk?esc(r.notes):`<input class="cell note" type="text" data-k="notes" data-i="${i}" value="${esc(r.notes)}">`}${lk?'':` <button class="btn danger no-print" style="padding:2px 6px;font-size:11px" data-del="${i}" title="إزالة السطر من الكشف">✕</button>`}</td>`;
@@ -461,8 +472,8 @@ function renderPayroll(){
   $('#payCards').innerHTML=`
     <div class="card"><div class="l">عدد الموظفين</div><div class="v">${s.rows.length}</div></div>
     <div class="card"><div class="l">إجمالي الرواتب الأساسية</div><div class="v">${fmt(T.basic)} <small>JOD</small></div></div>
-    <div class="card"><div class="l">ضمان — حصة الموظفين (${s.rates.empRate}%)</div><div class="v">${fmt(T.ss)} <small>JOD</small></div></div>
-    <div class="card"><div class="l">ضمان — حصة المنشأة (${s.rates.coRate}%)</div><div class="v">${fmt(T.ssCo)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">ضمان — حصة الموظفين</div><div class="v">${fmt(T.ss)} <small>JOD</small></div></div>
+    <div class="card"><div class="l">ضمان — حصة المنشأة (عادي ${s.rates.coRate}% / خطر ${s.rates.coRateHaz!=null?s.rates.coRateHaz:s.rates.coRate}%)</div><div class="v">${fmt(T.ssCo)} <small>JOD</small></div></div>
     <div class="card"><div class="l">إجمالي المستحق لمؤسسة الضمان</div><div class="v">${fmt(T.ss+T.ssCo)} <small>JOD</small></div></div>
     <div class="card"><div class="l">صافي المدفوع للموظفين</div><div class="v">${fmt(T.net)} <small>JOD</small></div></div>
     <div class="card"><div class="l">الكلفة الكلية على المنشأة</div><div class="v">${fmt(T.basic+T.extra+T.ssCo)} <small>JOD</small></div></div>
@@ -477,12 +488,12 @@ $('#btnDeleteSheet').addEventListener('click',()=>{const s=sheet();if(!s)return;
 $('#btnPrint').addEventListener('click',()=>window.print());
 $('#btnExcel').addEventListener('click',()=>{
   const s=sheet();if(!s)return;
-  const H=['#','اسماء الموظفين','الراتب الاساسي','المبلغ الخاضع للضمان','الضمان (حصة الموظف)','حصة المنشأة','السلف','المسحوبات','الخصم','الاضافي','باقي الراتب','الملاحظات'];
-  const rows=s.rows.map((r,i)=>[i+1,r.name,r.basic,r.ssBase,r.ss,r.ssCo,r.adv,r.draw,r.ded,r.extra,r.net,r.notes]);
-  const T=rows.reduce((a,r)=>{for(let k=2;k<=10;k++)a[k]=(a[k]||0)+n(r[k]);return a;},[]);
-  rows.push(['','الإجمالي',T[2],T[3],T[4],T[5],T[6],T[7],T[8],T[9],T[10],'']);
+  const H=['#','اسماء الموظفين','الراتب الاساسي','المبلغ الخاضع للضمان','نوع المهنة','نسبة الموظف %','الضمان (حصة الموظف)','نسبة المنشأة %','حصة المنشأة','السلف','المسحوبات','الخصم','الاضافي','باقي الراتب','الملاحظات'];
+  const rows=s.rows.map((r,i)=>[i+1,r.name,r.basic,r.ssOn?r.ssBase:0,!r.ssOn?'غير مشترك':r.haz?'خطرة':'عادية',r.ssOn?r.empRate:0,r.ss,r.ssOn?r.coRate:0,r.ssCo,r.adv,r.draw,r.ded,r.extra,r.net,r.notes]);
+  const sum=k=>rows.reduce((a,r)=>a+n(r[k]),0);
+  rows.push(['','الإجمالي',sum(2),sum(3),'','',sum(6),'',sum(8),sum(9),sum(10),sum(11),sum(12),sum(13),'']);
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const csv='﻿'+['كشف الرواتب — '+(DB.settings.shop||'')+' — '+monthLabel(s.month)+' — نسبة الضمان '+s.rates.empRate+'%',H.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\r\n');
+  const csv='﻿'+['كشف الرواتب — '+(DB.settings.shop||'')+' — '+monthLabel(s.month)+' — الضمان عادي '+s.rates.empRate+'%/'+s.rates.coRate+'% خطر '+(s.rates.empRateHaz!=null?s.rates.empRateHaz:s.rates.empRate)+'%/'+(s.rates.coRateHaz!=null?s.rates.coRateHaz:s.rates.coRate)+'%',H.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\r\n');
   dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'كشف_الرواتب_'+s.month+'.csv');
 });
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
