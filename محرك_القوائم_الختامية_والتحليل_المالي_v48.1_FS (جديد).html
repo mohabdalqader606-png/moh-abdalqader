@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>v50.28-FS — محرك القوائم الختامية والتحليل المالي (نسخة القوائم فقط) — مركز الكيلاني للأغذية</title>
+<title>v50.29-FS — محرك القوائم الختامية والتحليل المالي (نسخة القوائم فقط) — مركز الكيلاني للأغذية</title>
 <style>
 :root{
   --navy:#0B1F3A; --ink:#14284B; --ink2:#1E3A66; --paper:#F5F6FA; --card:#FFFFFF; --line:#DDE2EC;
@@ -1388,7 +1388,8 @@ th.yd,td.yd{background:rgba(11,31,58,.035);font-size:.92em}th.yd{color:var(--mut
  <div class="card"><h2>تسوية توقيت الإيراد — القيود الشهرية وتفصيل الفواتير بالأصناف</h2>
   <p class="hint">من المصدر 5. القيود افتراضية داخل الشاشة (لا تُرحَّل إلى SAP) ويمكن نسخها كقيود يدوية شهرية. الجدول الثاني: كل فاتورة احتياطية وأصنافها: ما سُلِّم ومتى وما بقي.</p>
   <div class="row"><label>الرصيد في نهاية شهر</label><select id="tmMonth" onchange="renderTimingDetail()"></select><select id="tmType" onchange="renderTimingDetail()"><option value="">الكل</option><option value="RI">فواتير احتياطية</option><option value="DL">تسليمات غير مفوترة</option></select><select id="tmOpen" onchange="renderTimingDetail()"><option value="open">المفتوح فقط في ذلك التاريخ</option><option value="all">كل السطور المحمّلة</option></select><input type="text" id="tmSearch" placeholder="بحث فاتورة/عميل/صنف/مندوب" oninput="renderTimingDetail()"><button class="btn ghost sm" onclick="exportTimingCSV()">تصدير CSV</button></div>
-  <h3>القيود الشهرية</h3><div class="tblwrap" id="tmJE" style="max-height:320px"></div>
+  <h3>القيود الشهرية <span class="hint">(اضغط أي شهر لعرض تفصيل الفواتير/التسليمات المكوِّنة لرقمه)</span></h3><div class="tblwrap" id="tmJE" style="max-height:320px"></div>
+  <div class="tblwrap" id="tmExplain" style="margin-top:10px"></div>
   <h3>الفواتير والأصناف</h3><div id="tmSum"></div><div class="tblwrap" id="tmDetail" style="max-height:60vh"></div>
  </div>
  <div class="grid g2">
@@ -4916,7 +4917,7 @@ function renderTimingDetail(){const el=document.getElementById('tmDetail'),je=do
  // JEs per month
  const TB=timingBalances(per);let pd=TB.open.def,pu=TB.open.unb;let hj=`<table><tr><th>الشهر</th><th class="num">رصيد إيرادات مؤجلة (نهاية)</th><th class="num">Δ مؤجلة</th><th class="num">رصيد إيرادات مستحقة (نهاية)</th><th class="num">Δ مستحقة</th><th class="num">صافي أثر الشهر على المبيعات</th><th>القيد</th></tr>`;
  per.forEach(kk=>{const t=TB.at[kk];const dd=t.def-pd,du=t.unb-pu;pd=t.def;pu=t.unb;const eff=-dd+du;const lines=[];if(dd>0)lines.push(`من ح/ تسوية توقيت الإيراد (المبيعات) ${fmt(dd)} / إلى ح/ إيرادات مؤجلة ${fmt(dd)}`);if(dd<0)lines.push(`من ح/ إيرادات مؤجلة ${fmt(-dd)} / إلى ح/ تسوية توقيت الإيراد (المبيعات) ${fmt(-dd)}`);if(du>0)lines.push(`من ح/ إيرادات مستحقة ${fmt(du)} / إلى ح/ تسوية توقيت الإيراد (المبيعات) ${fmt(du)}`);if(du<0)lines.push(`من ح/ تسوية توقيت الإيراد (المبيعات) ${fmt(-du)} / إلى ح/ إيرادات مستحقة ${fmt(-du)}`);
-  hj+=`<tr class="${kk===selVal?'sub':''}"><td>${kk}</td><td class="num">${fmt(t.def)}</td><td class="${cls(dd)}">${fmt(dd)}</td><td class="num">${fmt(t.unb)}</td><td class="${cls(du)}">${fmt(du)}</td><td class="${cls(eff)}"><b>${fmt(eff)}</b></td><td style="white-space:normal;font-size:11.5px">${lines.join('<br>')||'—'}</td></tr>`});
+  hj+=`<tr class="${kk===selVal?'sub':''} drill" style="cursor:pointer" onclick="explainTimingMonth('${kk}')"><td>${kk} <span class="hint">▸</span></td><td class="num">${fmt(t.def)}</td><td class="${cls(dd)}">${fmt(dd)}</td><td class="num">${fmt(t.unb)}</td><td class="${cls(du)}">${fmt(du)}</td><td class="${cls(eff)}"><b>${fmt(eff)}</b></td><td style="white-space:normal;font-size:11.5px">${lines.join('<br>')||'—'}</td></tr>`});
  je.innerHTML=hj+`</table><p class="hint">Δ = التغير في الرصيد عن نهاية الشهر السابق. أثر موجب = إيراد يُضاف إلى الشهر (تسليم لفواتير سابقة أو تسليم غير مفوتر)، سالب = إيراد يُؤجَّل (فواتير لم تُسلَّم).</p>`;
  // invoice/lines detail — دالة بناء قسم شهر واحد (تُستدعى مرة واحدة أو لكل شهر بالتقرير الشامل)
  const buildSection=(k)=>{
@@ -4939,6 +4940,24 @@ function renderTimingDetail(){const el=document.getElementById('tmDetail'),je=do
   sm.innerHTML=kpiHtml;el.innerHTML=tableHtml;window._tmRows=rows;
  }}
 function exportTimingCSV(){const rows=window._tmRows||[];let t='Type\tDocNum\tSeries\tKey\tLine\tDate\tCustomer\tItem\tRep\tLineTotal\tQty\tMatched\tRemQty\tRemValue\tMatches\n';rows.forEach(r=>t+=[r.type,r.docnum||'',r.series||'',r.key,r.line,r.date,r.cn||'',(r.item||'')+' '+(r.iname||''),r.rep||'',r.amt,r.qty,r.matched,r.remQ,r.remV.toFixed(3),r.mBefore.concat(r.mAfter).map(x=>x.d+':'+x.q+(x.t==='R'?'(مرتجع'+(x.dn?' #'+x.dn:'')+')':(x.dn?'(#'+x.dn+')':''))).join(' | ')].join('\t')+'\n');const b=new Blob(['\ufeff'+t],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='تسوية_توقيت_الإيراد_تفصيل.csv';a.click()}
+function explainTimingMonth(k){
+ const el=document.getElementById('tmExplain');if(!el)return;const T=S.timing||[];const per=R.per;const idx=per.indexOf(k);
+ const [y,m]=k.split('-').map(Number);const D=new Date(y,m,0);
+ let prevD;if(idx>0){const [py,pm]=per[idx-1].split('-').map(Number);prevD=new Date(py,pm,0)}else{prevD=new Date(S.settings.openYear,S.settings.openMonth,0)}
+ const docRef=(dn,sr)=>dn?(sr?sr+'-'+dn:String(dn)):'';
+ const remAt=(r,DD)=>{if(new Date(r.date)>DD)return 0;const q_=r.qty||1;let matched=0;(r.m||[]).forEach(x=>{if(new Date(x.d)<=DD)matched+=x.q});const remQ=Math.max(0,q_-matched);return remQ/q_*r.amt};
+ const items=T.map(r=>{const vPrev=remAt(r,prevD),vNow=remAt(r,D);return {...r,vPrev,vNow,delta:vNow-vPrev}}).filter(x=>Math.abs(x.delta)>0.5).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+ const defItems=items.filter(x=>x.type==='RI'),unbItems=items.filter(x=>x.type==='DL');
+ const sumDelta=arr=>arr.reduce((a,x)=>a+x.delta,0);
+ const dd=sumDelta(defItems),du=sumDelta(unbItems),eff=-dd+du;
+ const sectionTbl=(title,arr)=>{
+  if(!arr.length)return `<h4 style="margin-top:12px">${title}</h4><p class="hint">لا تغييرات بهذا الشهر.</p>`;
+  let t2=`<h4 style="margin-top:12px">${title} <span class="hint">(${arr.length} سطر — صافي ${fmt(sumDelta(arr))})</span></h4><table><tr><th>النوع</th><th>المستند</th><th>تاريخ الفاتورة</th><th class="num">الحالة بداية الشهر</th><th class="num">حركة الشهر</th><th class="num">الحالة نهاية الشهر</th><th>السبب</th></tr>`;
+  arr.forEach(x=>{const reason=x.vPrev===0?'فاتورة/تسليم جديد هذا الشهر — لسا ما انسلّم':(x.vNow===0?'اكتمل بالكامل هذا الشهر (تسليم أو إرجاع)':'تحرّك جزئياً هذا الشهر');const ref=docRef(x.docnum,x.series)||x.key;
+   t2+=`<tr><td>${x.type==='RI'?'فاتورة احتياطية':'تسليم غير مفوتر'}</td><td>${ref}${x.docnum?` <span class="hint">(${x.key})</span>`:''}</td><td>${x.date}</td><td class="num">${fmt(x.vPrev)}</td><td class="${cls(x.delta)}">${fmt(x.delta)}</td><td class="num">${fmt(x.vNow)}</td><td class="hint">${reason}</td></tr>`});
+  return t2+'</table>'};
+ el.innerHTML=`<h3>🔍 تفصيل رقم شهر ${k}</h3><div class="grid g3">${kpi('Δ إيراد مؤجل (فواتير احتياطية)',fmt(dd),'موجب = فواتير جديدة لسا ما تسلّمت','',1)}${kpi('Δ إيراد مستحق (تسليمات)',fmt(du),'موجب = تسليمات جديدة لسا ما انفوترت','',1)}${kpi('صافي الأثر على مبيعات الشهر',fmt(eff),'= −Δ مؤجلة + Δ مستحقة','',1)}</div>`+sectionTbl('الفواتير الاحتياطية (تؤثر على الإيراد المؤجَّل)',defItems)+sectionTbl('التسليمات غير المفوترة (تؤثر على الإيراد المستحق)',unbItems);
+ el.scrollIntoView({behavior:'smooth',block:'nearest'})}
 
 /* ================= MODULE: Customer true profitability ================= */
 function custRepMap(){const m={};(S.aging&&S.aging.rows||[]).forEach(r=>{if(r.rep)m[r.code]=r.rep});(S.deliv||[]).forEach(r=>{if(r.rep&&!m[r.cc])m[r.cc]=r.rep});(S.sales||[]).forEach(r=>{if(r.cust&&r.rep&&!m[r.cust])m[r.cust]=r.rep});return m}
