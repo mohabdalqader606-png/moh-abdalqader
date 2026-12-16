@@ -149,7 +149,7 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;padding:14px}
   <div class="field" id="f-files">
    <label>المعززات <span class="req">*</span></label>
    <div class="drop" id="dropZone" onclick="document.getElementById('inFiles').click()">
-    📎 اضغط لاختيار الملفات أو اسحبها هنا<br><span class="hint">صور أو PDF أو أي مستند — حتى 10 ملفات، 10MB للملف</span>
+    📎 اضغط لاختيار الملفات أو اسحبها هنا<br><span class="hint">صور أو PDF — حتى 10 ملفات. الصور تُضغط تلقائياً، وباقي الملفات حتى 3MB للملف</span>
    </div>
    <input type="file" id="inFiles" multiple style="display:none" onchange="addFiles(this.files);this.value=''">
    <ul class="files" id="fileList"></ul>
@@ -204,7 +204,7 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;padding:14px}
 </section>
 
 </main>
-<footer>إعداد الشيكات — الإصدار v1.0</footer>
+<footer>إعداد الشيكات — الإصدار v1.1</footer>
 </div>
 
 <div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="modalBox"></div></div>
@@ -221,7 +221,8 @@ const SUPABASE_URL='https://fxjdmqqmcgccocfbgopm.supabase.co';
 const SUPABASE_KEY='sb_publishable_NGtGX9SN8hXSoq-JRidGcQ_NfAyYCP5';
 const SCREEN_ID='check-preparation';
 const BUCKET='check-attachments';
-const MAX_FILES=10, MAX_SIZE=10*1024*1024;
+const MAX_FILES=10, MAX_SIZE=3*1024*1024;   // بعد الضغط
+const IMG_MAX_DIM=1600, IMG_QUALITY=0.7;     // ضغط الصور قبل الرفع لتقليل حجم التخزين
 
 let sb=null,SESSION=null,SCREEN_PERM=null,IS_ADMIN=false;
 let ROLES=new Set();          // أدواري: cashier / finance_manager / auditor
@@ -361,16 +362,37 @@ function renderShell(){
 function showTab(t){CUR_TAB=t;renderShell()}
 
 /* ---------------- طلب جديد ---------------- */
-function addFiles(list){
- for(const f of list){
+/* ضغط الصورة داخل المتصفح قبل الرفع: تصغير لأقصى بُعد 1600px وتحويل JPEG — تبقى مقروءة كمستند
+   وينزل حجمها عادةً من عدة MB إلى 150–400KB. غير الصور (PDF وغيرها) تُرفع كما هي. */
+async function compressImage(f){
+ if(!/^image\/(jpeg|png|webp|bmp)$/i.test(f.type))return f;
+ try{
+  const bmp=await createImageBitmap(f);
+  const k=Math.min(1,IMG_MAX_DIM/Math.max(bmp.width,bmp.height));
+  const w=Math.max(1,Math.round(bmp.width*k)),h=Math.max(1,Math.round(bmp.height*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);
+  if(bmp.close)bmp.close();
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',IMG_QUALITY));
+  if(!blob||blob.size>=f.size)return f;
+  return new File([blob],f.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'});
+ }catch(e){return f}
+}
+async function addFiles(list){
+ const arr=[...list];   // نسخة فورية — قائمة الحقل تُفرَّغ مباشرة بعد الاستدعاء
+ let saved=0;
+ for(const orig of arr){
   if(FILES.length>=MAX_FILES){toast('الحد الأقصى '+MAX_FILES+' ملفات للطلب الواحد',true);break}
-  if(f.size>MAX_SIZE){toast('الملف «'+f.name+'» أكبر من 10MB',true);continue}
-  if(f.size===0){toast('الملف «'+f.name+'» فارغ',true);continue}
+  if(orig.size===0){toast('الملف «'+orig.name+'» فارغ',true);continue}
+  const f=await compressImage(orig);
+  if(f.size>MAX_SIZE){toast('الملف «'+orig.name+'» حجمه '+fmtSize(f.size)+' — الحد الأقصى 3MB. صغّر الملف أو صوّره كصورة بدل PDF',true);continue}
   if(FILES.some(x=>x.name===f.name&&x.size===f.size))continue;
+  saved+=orig.size-f.size;
   FILES.push(f);
  }
  renderFiles();
  if(FILES.length)$('f-files').classList.remove('bad');
+ if(saved>50*1024)toast('تم ضغط الصور — توفير '+fmtSize(saved));
 }
 function removeFile(i){FILES.splice(i,1);renderFiles()}
 function renderFiles(){
